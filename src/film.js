@@ -12,6 +12,9 @@ export class Film {
   constructor({ line, world, train, scenes, ride }) { Object.assign(this, { line, world, train, scenes, ride }); this.n = -1; this.t = 99; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3(); this.f = new THREE.Matrix4(); this.anchor = 0; this.lift = 0; this.cabin = null; this.fov = 45; this.i = 0; this.open = 0; this.was = null; }
   // From the first departure: Santa at his window, the train leaving the platform, and off.
   begin() { this.begun = true; this.open = 3; this.t = 99; this.i = 0; }
+  // One picture, held for as long as one likes: for tests, and to draw everything once before the ride.
+  hold(shot, s, side = 1) { Object.assign(this, { shot, side, i: 0, t: 0, open: 0, long: 1e9, was: !this.ride.stopped, anchor: s + 20, lift: undefined }); }
+  rewind() { Object.assign(this, { n: -1, t: 99, i: 0, open: 0, was: null, long: 9 }); }
   next(moving) {
     this.t = 0; this.cut = true; this.n++; const s = this.ride.s, v = this.ride.v;
     if (this.open) { this.shot = ["santa", "leaving", "roofs"][3 - this.open--]; } else if (!moving) this.shot = STAND[this.i++ % STAND.length]; else { this.shot = RUN[this.i++ % RUN.length]; if (this.shot === "sleigh" && !(this.scenes?.sleigh)) { if (this.scenes && v > 8) this.scenes.fly = 5; else this.shot = "bird"; } }

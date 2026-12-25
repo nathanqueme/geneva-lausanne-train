@@ -72,7 +72,7 @@ export async function makeTrain({ line, outside, inside, kit, low }) {
   let sun = null, wait = false, whose = null; const kept = new THREE.Matrix4(), taken = new THREE.Matrix4(), way = new THREE.Vector3(), old = new THREE.Vector3();
   function shade(at, front) {
     sun ??= inside.children.find((o) => o.isDirectionalLight); if (!sun) return; const sh = sun.shadow;
-    if (!sun.castShadow) { sun.castShadow = true; sh.autoUpdate = false; sh.mapSize.setScalar(low ? 1024 : 2048); const c = sh.camera; c.left = c.bottom = -10.5; c.right = c.top = 10.5; c.near = 1; c.far = 60; sh.bias = -0.0006; sh.normalBias = 0.012; sh.radius = 3; c.updateProjectionMatrix(); }
+    if (!sun.castShadow) { sun.castShadow = true; sh.autoUpdate = false; sh.mapSize.setScalar(2048); const c = sh.camera; c.left = c.bottom = -10.5; c.right = c.top = 10.5; c.near = 1; c.far = 60; sh.bias = -0.0006; sh.normalBias = 0.012; sh.radius = 3; c.updateProjectionMatrix(); }
     f.copy(sit).applyMatrix4(at); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(U.uSun.value, 30); sun.target.updateMatrixWorld();
     if (wait && !sh.needsUpdate) { kept.copy(sh.matrix).multiply(taken); wait = false; }
     way.copy(U.uSun.value).transformDirection(back.copy(at).invert());

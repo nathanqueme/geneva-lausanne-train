@@ -14,7 +14,7 @@ class Car extends THREE.Group {
     this.add(this.busy); const cut = Array.from({ length: PARTS }, () => []);
     for (const layer of [0, 2]) for (const [s, xs] of kit.still[`${layer}/${c}`] ?? []) for (let i = 0; i < xs.length; i += 20) {
       // Under the floor and on the roof nobody sees anything from in here.
-      const big = Math.max(xs[i + 12], xs[i + 13], xs[i + 14]); if (xs[i + 1] + big < FLOOR - 0.05 || xs[i + 1] - big > 3.95 || (low && big < 0.010)) continue;
+      const big = Math.max(xs[i + 12], xs[i + 13], xs[i + 14]); if (xs[i + 1] + big < FLOOR - 0.05 || xs[i + 1] - big > 3.95 || (low && big < 0.006)) continue;
       const long = big > 1.6, k = long ? 0 : Math.min(PARTS - 1, Math.max(0, Math.floor((xs[i + 2] / LONG + 0.5) * PARTS))), to = long ? (this.long ??= []) : cut[k]; (to[s] ??= []).push(...xs.subarray(i, i + 20));
     }
     const heap = (list) => new Heap(kit, { indoors: true }).fill(list.flatMap((xs, s) => xs ? [[s, new Float32Array(xs)]] : []));

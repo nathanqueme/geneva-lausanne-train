@@ -1,6 +1,7 @@
 // Santa, his elves, the reindeer and the two carriages of the Santa Express. They are made by a small program (kit.wasm, from the game Santa Express)
 // that knows how each of them moves; it gives rows of rounded solids, 20 numbers each, and this file draws them.
 import * as THREE from "three";
+import { get } from "../core.js";
 import { skin, skinDepth } from "./skin.js";
 import url from "./kit.wasm?url";
 
@@ -19,7 +20,7 @@ export async function openKit() {
     },
     page_rows: (layer, car, shape, p, n) => take(layer, car, shape, f32(p, n)), page_pcm: (id, p, n) => { tapes[id] = f32(p, n).slice(); },
   };
-  const env = new Proxy(page, { get: (t, k) => t[k] ?? (() => 0), has: () => true }), bytes = await (await fetch(url)).arrayBuffer();
+  const env = new Proxy(page, { get: (t, k) => t[k] ?? (() => 0), has: () => true }), bytes = await get(url);
   X = (await WebAssembly.instantiate(bytes, { env })).instance.exports; X.__wasm_call_ctors?.();
   const still = {}; take = (l, c, s, xs) => { (still[`${l}/${c}`] ??= []).push([s, xs.slice()]); }; const H = X.kit_open(); take = () => {};
   return {
@@ -27,7 +28,9 @@ export async function openKit() {
     ride: (o) => X.kit_ride(H, o.clock, o.v, o.pull, o.gone, o.hour, o.night, o.under, o.whistle, o.hello ? 1 : 0),
     car(c, eye, look, half, within, view, each) { take = (l, k, s, xs) => each(s, xs); X.kit_car(H, c, eye.x, eye.y, eye.z, look.x, look.y, look.z, half, within, view); take = () => {}; },
     scene(kind, seed, clock, hello, eye, look, half, each) { take = (l, k, s, xs) => each(s, xs); X.kit_scene(H, 0, kind, seed, clock, hello, eye.x, eye.y, eye.z, look.x, look.y, look.z, half); take = () => {}; },
-    sound(id) { X.kit_sound(id); const t = tapes[id]; tapes[id] = null; return t; },
+    // `early` makes a sound before it is wanted, as that takes a moment.
+    early(id) { if (!tapes[id]) X.kit_sound(id); },
+    sound(id) { if (!tapes[id]) X.kit_sound(id); const t = tapes[id]; tapes[id] = null; return t; },
   };
 }
 

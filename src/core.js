@@ -5,10 +5,16 @@ import { LINE, L } from "./lines.js";
 
 export const DATA = import.meta.env.BASE_URL + `data/${LINE}/`;
 // Metres. x is east, y is up (above the sea), z is SOUTH. The origin is given in lines.js.
+// Every file goes through here: it is counted for the bar on the title, and asked for again if the network drops it.
+export const files = { asked: 0, done: 0 };
+export async function get(url, as = "arrayBuffer") {
+  files.asked++;
+  for (let n = 0; ; n++) try { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); const b = await r[as](); files.done++; return b; } catch (e) { if (n >= 2) { files.asked--; throw e; } await new Promise((q) => setTimeout(q, 500 + 1500 * n)); }
+}
+// A picture lives on the graphics card only; the copy it came from is let go, which on a phone is half the memory.
+export const letGo = (t) => { t.onUpdate = () => { t.onUpdate = null; t.image.close?.(); }; return t; };
 export async function grab(name) {
-  const r = await fetch(DATA + name);
-  if (!r.ok) throw new Error(name + " " + r.status);
-  const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2);
+  const b = await get(DATA + name), h = new Uint8Array(b, 0, 2);
   // Some servers unpack it on the way.
   if (h[0] !== 0x1f || h[1] !== 0x8b) return b;
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -20,7 +26,7 @@ export const rnd = (i, k = 0) => { let h = Math.imul(i | 0, 374761393) + Math.im
 // The track we ride on: a point every 5 m ; y is the top of the rails.
 export class Line {
   constructor(xyz, info) { this.p = xyz; this.n = xyz.length / 3; this.ds = info.length / (this.n - 1); this.length = info.length; this.stations = info.stations; }
-  static async load() { const [b, j] = await Promise.all([grab("line.bin"), fetch(DATA + "line.json").then((r) => r.json())]); const p = new Float32Array(b), line = new Line(p, j); L.measure(line.length); if (!L.back) return line;
+  static async load() { const [b, j] = await Promise.all([grab("line.bin"), get(DATA + "line.json", "json")]); const p = new Float32Array(b), line = new Line(p, j); L.measure(line.length); if (!L.back) return line;
     const q = new Float32Array(p.length), n = line.n; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 3 + k] = p[(n - 1 - i) * 3 + k];
     const turned = new Line(q, { length: j.length, stations: j.stations.map((st) => ({ ...st, at: j.length - st.at })).reverse() }); turned.out = line; return turned; } // `out`: as it is in the files
   // Position after s metres, smooth from point to point.

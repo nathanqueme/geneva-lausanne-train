@@ -5,13 +5,13 @@ import { outdoors, U, rnd } from "./core.js";
 
 const KINDS = 5; // 0..2 broad crowns, 3 fir, 4 slim poplar or bush
 function leaves() {
-  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d"); g.scale(2, 2); let k = 0; const R = () => rnd(k++, 77);
+  const c = document.createElement("canvas"); c.width = c.height = 1024; const g = c.getContext("2d"); g.scale(4, 4); let k = 0; const R = () => rnd(k++, 77);
   g.fillStyle = "rgba(150,165,110,0.004)"; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 520; i++) {
     const a = R() * 6.283, d = Math.sqrt(R()) * 104, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 6 + R() * 7, v = 120 + i * 0.14 + R() * 50; g.save(); g.translate(x, y); g.rotate(R() * 6.283); g.fillStyle = `rgb(${v * 0.92 | 0},${v | 0},${v * 0.62 | 0})`;
     g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(0, -l * 0.62, l, 0); g.quadraticCurveTo(0, l * 0.62, -l, 0); g.fill(); g.restore();
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 // One tree: 1 high, crown 1 in radius; the size comes from the real tree.
 function model(kind) {
@@ -40,10 +40,10 @@ vec3 leafHue(vec3 c, float h) { // the photograph's colour, but in good light
 
 export class Trees {
   constructor(renderer, scene, low) {
-    this.low = low; this.near = low ? 70 : 130; this.leaf = leaves(); this.models = [...Array(KINDS)].map((_, i) => model(i)); this.at = new THREE.Vector3(1e9, 0, 0);
+    this.low = low; this.near = low ? 100 : 180; this.leaf = leaves(); this.models = [...Array(KINDS)].map((_, i) => model(i)); this.at = new THREE.Vector3(1e9, 0, 0);
     this.uNear = { value: this.near }; this.gap = null; this.atlas(renderer);
     // Close by.
-    this.max = low ? 200 : 700; this.sets = this.models.map((m) => {
+    this.max = low ? 380 : 1200; this.sets = this.models.map((m) => {
       const g = m.clone(); g.setAttribute("aHue", new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4)); const mat = this.closeMat ??= this.makeClose();
       const q = new THREE.InstancedMesh(g, mat, this.max); q.count = 0; q.frustumCulled = false; q.castShadow = true; q.receiveShadow = true; q.customDepthMaterial = this.closeDepth ??= this.makeDepth(); scene.add(q); return q;
     });
@@ -62,7 +62,7 @@ export class Trees {
   makeDepth() { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.leaf, alphaTest: 0.4, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { this.sway(s); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;").replace("#include <map_fragment>", "diffuseColor.a = vLeaf < 0.0 ? 1.0 : texture2D(map, vMapUv).a * 1.25;"); }; return m; }
   // Pictures of the models, taken once.
   atlas(r) {
-    const w = 256, h = 512, o = { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }, make = () => new THREE.WebGLRenderTarget(w * KINDS, h, o); this.tCol = make(); this.tNor = make();
+    const w = this.low ? 512 : 1024, h = w * 2, o = { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 }, make = () => new THREE.WebGLRenderTarget(w * KINDS, h, o); this.tCol = make(); this.tNor = make();
     const cam = new THREE.OrthographicCamera(-1, 1, 1, 0, -3, 3), sc = new THREE.Scene(), mat = (n) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: this.leaf } }, vertexShader: "attribute float aLeaf; varying float l; varying vec2 u; varying vec3 n; void main(){ l = aLeaf; u = uv; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * vec3(0.94, 0.98, 0.94), 1.0); }",
       fragmentShader: `uniform sampler2D map; varying float l; varying vec2 u; varying vec3 n; void main(){ vec4 t = l < 0.0 ? vec4(0.10, 0.075, 0.09, 1.0) : texture2D(map, u) * vec4(vec3(l), 1.25); if (t.a < 0.42) discard; gl_FragColor = ${n ? "vec4(normalize(n) * 0.5 + 0.5, 1.0)" : "vec4(sqrt(t.rgb), 1.0)"}; }` });
     const a = mat(0), b = mat(1), old = r.getRenderTarget(), cc = new THREE.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(), ac = r.autoClear; r.autoClear = false;

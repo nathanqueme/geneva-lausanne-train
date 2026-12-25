@@ -1,6 +1,6 @@
 // The country itself: ground, houses, vines, the lake, and the Alps far away. Square kilometres come and go as the train moves.
 import * as THREE from "three";
-import { DATA, U, grab, outdoors, AIR, clamp } from "./core.js";
+import { DATA, U, grab, get, letGo, outdoors, AIR, clamp } from "./core.js";
 import { SKY, S } from "./sky.js";
 import { Trees } from "./trees.js";
 import { Strip } from "./strip.js";
@@ -8,16 +8,16 @@ import { GROUND } from "./ground.js";
 import { L } from "./lines.js";
 
 const LAKE = L.lake, BED = L.rivers ? -1000 : L.lake, KM = 1000, FE = (L.farE - L.e0) * KM, FS = (L.n0 - L.farN) * KM, FW = 132000, FH = 124000; // the far country's west and north edges, and its size
-const tex = (img, srgb = true) => { const t = new THREE.Texture(img); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; if (!srgb) t.format = THREE.RedFormat; t.anisotropy = 8; t.needsUpdate = true; return t; };
-async function picture(name, max) { const b = await (await fetch(DATA + name)).blob(); const i = await createImageBitmap(b); return i.width > max ? createImageBitmap(i, { resizeWidth: max, resizeHeight: max, resizeQuality: "medium" }).then((x) => (i.close(), x)) : i; }
+const tex = (img, srgb = true) => { const t = new THREE.Texture(img); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; if (!srgb) t.format = THREE.RedFormat; t.anisotropy = 16; t.needsUpdate = true; return letGo(t); };
+const picture = async (name) => createImageBitmap(await get(DATA + name, "blob"));
 
 export class World {
   constructor(renderer, scene, line, low = false) {
-    this.line = line; this.r = renderer; this.scene = scene; this.low = low; this.tiles = new Map(); this.busy = 0; this.reach = low ? 3300 : 6200; this.trees = new Trees(renderer, scene, low); this.grids = {};
+    this.line = line; this.r = renderer; this.scene = scene; this.low = low; this.tiles = new Map(); this.busy = 0; this.many = 12; this.reach = low ? 4200 : 8000; this.trees = new Trees(renderer, scene, low); this.grids = {};
     this.mask = new THREE.DataTexture(new Uint8Array(132 * 124), 132, 124, THREE.RedFormat); this.mask.needsUpdate = true; this.detail = detail(); this.vineLeaf = vineLeaf(); this.strip = new Strip(line, scene, this.detail, low);
   }
   async load() {
-    const [names, near, far, hue, lake] = await Promise.all([fetch(DATA + "tiles.json").then((r) => r.json()), fetch(DATA + "fine.json").then((r) => r.json()), grab("far.bin"), picture("far.webp", this.low ? 1024 : 4096), grab("lake.bin"), this.strip.load()]);
+    const [names, near, far, hue, lake] = await Promise.all([get(DATA + "tiles.json", "json"), get(DATA + "fine.json", "json"), grab("far.bin"), picture("far.webp"), grab("lake.bin"), this.strip.load()]);
     this.fine = new Set(near); this.names = names.map((t) => { const [e, n] = t.split("-").map(Number); return { t, x: (e - L.e0) * KM + 500, z: -((n - L.n0) * KM + 500), e, n }; });
     this.makeFar(new Int16Array(far), hue); this.makeLake(lake); this.houseMat = houses(); this.vineMat = vines(this.vineLeaf); this.vineBox = vineBox();
   }
@@ -51,7 +51,7 @@ export class World {
   makeLake(b) {
     const [n, m] = new Uint32Array(b, 0, 2), k = L.rivers ? 3 : 2, p = new Float32Array(b, 8, n * k), P = L.rivers ? p : new Float32Array(n * 3); if (!L.rivers) for (let i = 0; i < n; i++) { P[i * 3] = p[i * 2]; P[i * 3 + 2] = p[i * 2 + 1]; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 4 * k, m), 1)); 
-    this.rt = new THREE.WebGLRenderTarget(this.low ? 512 : 1024, this.low ? 256 : 512, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.mirrorScene = new THREE.Scene();
+    this.rt = new THREE.WebGLRenderTarget(this.low ? 1024 : 2048, this.low ? 512 : 1024, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.mirrorScene = new THREE.Scene();
     const q = this.lake = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...S, tRef: { value: this.rt.texture }, uVP: { value: new THREE.Matrix4() }, uShut: { value: 1 } },
       vertexShader: "varying vec3 vP; uniform mat4 uVP; varying vec4 vR; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vR = uVP * vec4(vP, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }",
       fragmentShader: `${AIR}\n${SKY}
@@ -93,13 +93,13 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
           .replace("#include <begin_vertex>", `vec3 transformed = vec3(position.x, aH - position.y * 45.0, position.z); vP = transformed; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; if (vW.y < ${BED}.0) transformed.y -= distance(cameraPosition, vW) * 0.003;`).replace("#include <uv_vertex>", "#include <uv_vertex>\n vMapUv = position.xz / 1000.0 + 0.5;");
         s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_pars_fragment>", "#include <clipping_planes_pars_fragment>\nvarying vec3 vP; varying vec3 vW; uniform sampler2D tHue, tE;\n#define LAMPS\n" + (hue ? "#define CLEAN\n" : "") + GROUND).replace("#include <map_fragment>", `vec3 gc = texture2D(map, vMapUv).rgb; float gr = grassy(gc), pv = 1.0 - gr; gc = groundHue(gc);
           #ifdef CLEAN
-          float fp = sqrt(length(dFdx(vP.xz)) * length(dFdy(vP.xz))), far = smoothstep(${this.low ? "0.8, 1.7" : "0.35, 0.85"}, fp); if (far < 1.0) { float pc; vec3 cc = cleanGround(vW.xz, texture2D(tHue, vMapUv).rgb, (texture2D(tE, vMapUv).r - 0.5) * 16.0, 0.0, pc); gc = mix(cc, gc, far); pv = mix(pc, pv, far); }
+          float fp = sqrt(length(dFdx(vP.xz)) * length(dFdy(vP.xz))), far = smoothstep(0.35, 0.85, fp); if (far < 1.0) { float pc; vec3 cc = cleanGround(vW.xz, texture2D(tHue, vMapUv).rgb, (texture2D(tE, vMapUv).r - 0.5) * 16.0, 0.0, pc); gc = mix(cc, gc, far); pv = mix(pc, pv, far); }
           #endif
           if (vW.y < ${BED}.0 + 0.5) gc = mix(vec3(0.16, 0.15, 0.12) * (0.5 + texture2D(tD, vP.xz * 0.31).g), gc, smoothstep(${BED}.15, ${BED}.5, vW.y)); diffuseColor.rgb = gc; lamps = lampLight(vW, pv);`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamps * (diffuseColor.rgb + 0.02);");
       }, hue ? "ground" : "plain"); return { make }; })();
   }
   async open(q) {
-    const t = q.t, fine = this.fine.has(t), [b, img, hue, edge] = await Promise.all([grab("t/" + t + ".bin"), picture("p/" + t + ".webp", this.low ? 768 : 2048), fine && picture("c/" + t + ".webp", this.low ? 256 : 2048), fine && picture("m/" + t + ".webp", this.low ? 512 : 2048)]); if (!this.tiles.has(t)) { for (const i of [img, hue, edge]) i?.close?.(); return; }
+    const t = q.t, fine = this.fine.has(t), [b, img, hue, edge] = await Promise.all([grab("t/" + t + ".bin"), picture("p/" + t + ".webp"), fine && picture("c/" + t + ".webp"), fine && picture("m/" + t + ".webp")]); if (!this.tiles.has(t)) { for (const i of [img, hue, edge]) i?.close?.(); return; }
     const L = new DataView(b).getUint32(0, true), hd = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, L))), { n, pos } = this.grid(hd.step), D = new Int16Array(b, 4 + L, n * n), pad = (x) => (x + 3) & ~3; let off = 4 + L + pad(n * n * 2);
     const h = new Float32Array(n * n + 4 * n), N = new Int8Array(h.length * 2); let f = 0; for (let r = 0, i = 0; r < n; r++) { f += D[i]; let v = f; h[i++] = v / 20; for (let c = 1; c < n; c++) { v += D[i]; h[i++] = v / 20; } }
     for (let r = 0, i = 0; r < n; r++) for (let c = 0; c < n; c++, i++) { const a = c ? i - 1 : i, e = c < n - 1 ? i + 1 : i, u = r ? i - n : i, d = r < n - 1 ? i + n : i, x = (h[a] - h[e]) / ((e - a) * hd.step), z = (h[u] - h[d]) / ((d - u) / n * hd.step), l = 127 / Math.hypot(x, 1, z); N[i * 2] = x * l; N[i * 2 + 1] = z * l; }
@@ -133,9 +133,11 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
   beside(x, z) { const { p, n, ds } = this.strip.line, i0 = Math.max(0, L.fwd(this.s ?? 0) / ds - 300 | 0), i1 = Math.min(n, i0 + 600); let b = 3600, k = -1; for (let i = i0; i < i1; i += 2) { const d = (p[i * 3] - x) ** 2 + (p[i * 3 + 2] - z) ** 2; if (d < b) { b = d; k = i; } } if (k < 0) return 0; const f = this.strip.frame(k * ds), dx = x - f[0], dz = z - f[2], o = dx * f[3] + dz * f[4], a = -dx * f[4] + dz * f[3]; return f[1] + this.strip.over(k * ds - dx * f[4] + dz * f[3], o); }
   // How much of the country round the eye is there, 0..1.
   ready(eye, r = 1500) { let a = 0, b = 0; for (const q of this.names) { if (Math.hypot(q.x - eye.x, q.z - eye.z) > r) continue; b++; if (this.tiles.get(q.t)?.G) a++; } return b ? a / b : 1; }
+  // Its pictures, to be sent to the graphics card before the ride.
+  pictures() { return [...this.tiles.values()].flatMap((o) => o.G ? [o.map, ...o.more] : []).concat([...this.strip.parts.values()].flatMap((o) => o.m ? [o.map, o.edge] : [])); }
   nearTrees(d) { this.trees.near = d; this.trees.uNear.value = d; this.trees.at.x = 1e9; }
   // Next in line, without waiting for the next picture.
-  pump() { while (this.busy < 6 && this.want.length) { const q = this.want.shift()[1]; if (this.tiles.has(q.t)) continue; this.busy++; this.tiles.set(q.t, {}); this.open(q).catch((e) => { console.warn(q.t, e); this.tiles.delete(q.t); }).finally(() => { this.busy--; this.pump(); }); } }
+  pump() { while (this.busy < this.many && this.want.length) { const q = this.want.shift()[1]; if (this.tiles.has(q.t)) continue; this.busy++; this.tiles.set(q.t, {}); this.open(q).catch((e) => { console.warn(q.t, e); this.tiles.delete(q.t); }).finally(() => { this.busy--; this.pump(); }); } }
   update(eye, dir, s, gap = null) {
     this.trees.gap = gap;
     this.s = s; this.strip.update(s);
@@ -153,7 +155,7 @@ function detail() { // seen from above, r: grass blades, g: grit and pebbles, b:
     for (let k = 0; k < l; k++) { x += Math.cos(an); y += Math.sin(an); an += bend; const e = v * (0.62 + 0.5 * k / l), q = (y & M) * n; a[q + (x & M)] = e; if (w && k < l * 0.7) a[q + ((x + 1) & M)] = e * 0.86; } }
   for (let i = 0; i < 60000; i++) { const x = R() * n, y = R() * n, r = 0.8 + R() * R() * 4.2, v = 0.22 + R() * 0.62; for (let q = -r | 0; q <= r; q++) for (let p = -r | 0; p <= r; p++) if (p * p + q * q < r * r) b[((y + q) & M) * n + ((x + p) & M)] = v - (p + q) / r * 0.10; }
   for (let i = 0; i < n * n; i++) { d[i * 4] = clamp(a[i] * 255, 0, 255); d[i * 4 + 1] = clamp(b[i] * 255, 0, 255); d[i * 4 + 2] = clamp(128 + t0[i] * 110, 0, 255); d[i * 4 + 3] = 255; }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 16; t.needsUpdate = true; return t;
 }
 // Roofs keep the colour they have in the photograph; walls get windows, shutters and lights.
 function houses() {

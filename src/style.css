@@ -6,7 +6,8 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #1c0d14; color: var(--ink); font: 15px/1.4 var(--text); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; transition: opacity 1.2s; } .loading #view { opacity: 0; }
+body { background: linear-gradient(#2b2147, #6b3a4c 45%, #c4764a 70%, #1c0d14 71%); }
 #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 button:focus-visible { outline: 2px solid var(--sign); outline-offset: 2px; }
@@ -25,7 +26,9 @@ h1 span { color: var(--sign); font-weight: 400; }
 .lead { text-wrap: balance; font-size: clamp(16px, 1.7vw, 21px); margin: 14px 0 26px; }
 #board { min-height: 58px; padding: 0 34px; border-radius: 10px; background: var(--sign); color: #2a1014; font: 700 21px/1 var(--plate); transition: background .2s, transform .1s; }
 #board:hover { background: #ffd68c; } #board:active { transform: scale(.98); }
-#board:disabled { background: rgba(247, 249, 250, .16); color: var(--soft); cursor: default; }
+.loading #board { display: none; } body:not(.loading) #load { display: none; }
+#load { width: min(100%, 440px); min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 12px; } #load p { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; } #again { font-weight: 700; color: var(--sign); min-height: 44px; margin: -11px 0; } #load b { font-variant-numeric: tabular-nums; }
+#load div { height: 8px; border-radius: 4px; background: rgba(247, 249, 250, .18); overflow: hidden; } #load i { display: block; height: 100%; border-radius: 4px; background: var(--sign); transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s ease-out; }
 .credits { margin-top: 24px; font-size: 11.5px; line-height: 1.5; color: rgba(247, 249, 250, .62); max-width: 78ch; }
 
 /* the film: black above and below, and after a moment nothing written over it */

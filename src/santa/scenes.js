@@ -61,7 +61,7 @@ export class Scenes {
     for (const q of list) {
       let u = q.s; const far = Math.abs(u - mid), go = GOES[q.kind]; if (far > FAR + 100) { q.t = undefined; continue; }
       if (go) { if (q.t === undefined && far > 240) continue; q.t = (q.t ?? 0) + dt; if (q.t > 20) continue; u += go * q.t - 30; }
-      line.pos(u, p); line.dir(u, d); const l = Math.hypot(d.x, d.z), x = p.x + d.z / l * q.x, z = p.z - d.x / l * q.x, y = q.y === null ? this.world.height(x, z) : p.y + q.y; if (y === null) continue; if (Math.hypot(x - eye.x, z - eye.z) > (this.low ? 170 : FAR)) continue;
+      line.pos(u, p); line.dir(u, d); const l = Math.hypot(d.x, d.z), x = p.x + d.z / l * q.x, z = p.z - d.x / l * q.x, y = q.y === null ? this.world.height(x, z) : p.y + q.y; if (y === null) continue; if (Math.hypot(x - eye.x, z - eye.z) > (this.low ? 230 : FAR)) continue;
       // They face the track; what runs, runs along it.
       if (go) { d.set(d.x, 0, d.z).normalize(); const h = this.world.height(x + d.x * 3, z + d.z * 3); if (h !== null) d.y = clamp((h - y) / 3, -0.3, 0.3); } else d.set(-q.sg * d.z / l, 0, q.sg * d.x / l); aim(this.b.set(x, y - (q.y === null ? 0.04 : 0), z).clone(), d, at);
       if (q.kind === "fire" && U.uNight.value > 0.1) { this.glow.visible = true; this.glow.position.set(x, y + 0.22, z); }

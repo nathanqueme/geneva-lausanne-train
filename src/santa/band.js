@@ -13,16 +13,17 @@ const PLAYERS = [
   [[[55, 0]], 0.42, 0.30, 0, 0.002, 0.05, 0.15],
 ].map(([tapes, loud, place, held, speak, fall, hall]) => ({ tapes, loud, place, held, speak, fall, hall }));
 
+export const TAPES = [...Array(26)].map((_, i) => 30 + i).concat([ECHO, ECHO + 1, PAPER, PAPER + 1, PAPER + 2]);
 export function makeBand(kit, ac, to) {
   const tapes = [], out = ac.createGain(), hall = ac.createConvolver(), wet = ac.createGain(); out.gain.value = 0; out.connect(to); wet.connect(hall); hall.normalize = false; hall.connect(out);
   const seats = PLAYERS.map((p) => { const s = ac.createStereoPanner(), g = ac.createGain(); s.pan.value = p.place; s.connect(out); g.gain.value = p.hall; s.connect(g); g.connect(wet); return s; });
   // The tapes are made one at a time, between two pictures.
-  const list = [...Array(26)].map((_, i) => 30 + i).concat([ECHO, ECHO + 1, PAPER, PAPER + 1, PAPER + 2]), room = []; let ready = false;
+  const list = [...TAPES], room = []; let ready = false;
   const make = () => {
     const id = list.shift(); if (id === undefined) { ready = true; return; } const x = kit.sound(id);
     if (id >= PAPER) tapes[id] = x; else if (id >= ECHO && id < 30) { room.push(x); if (room.length === 2) { const step = HZ / ac.sampleRate, n = Math.floor((x.length - 2) / step), b = ac.createBuffer(2, n, ac.sampleRate); room.forEach((x, c) => { const y = b.getChannelData(c); for (let i = 0; i < n; i++) { const p = i * step, j = Math.floor(p); y[i] = step * (x[j] + (x[j + 1] - x[j]) * (p - j)); } }); hall.buffer = b; } }
-    else { const b = ac.createBuffer(1, x.length, HZ); b.copyToChannel(x, 0); tapes[id] = b; } setTimeout(make, 60);
-  }; setTimeout(make, 1500);
+    else { const b = ac.createBuffer(1, x.length, HZ); b.copyToChannel(x, 0); tapes[id] = b; } setTimeout(make, 12);
+  }; setTimeout(make, 200);
   function play(who, key, hard, at, hold, much) {
     const p = PLAYERS[who]; if (!p) return; const [id, from] = p.tapes.reduce((a, b) => (Math.abs(b[1] - key) < Math.abs(a[1] - key) ? b : a)), b = tapes[id]; if (!b) return;
     const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(), loud = p.loud * much * hard ** 1.2; s.buffer = b; s.loop = !!p.held; s.playbackRate.value = key ? 2 ** ((key - from) / 12) : 1; f.type = "lowpass"; f.Q.value = -3; f.frequency.value = Math.min(14000, 1600 + 11000 * hard);

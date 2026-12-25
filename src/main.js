@@ -1,6 +1,6 @@
 // Puts it together: one line, one train, two scenes (the country, then the car we sit in on top), a film and three ways to look for oneself.
 import * as THREE from "three";
-import { Line, U, clamp, mix, ease, smooth } from "./core.js";
+import { Line, U, files, clamp, mix, ease, smooth } from "./core.js";
 import { Sky } from "./sky.js";
 import { World } from "./world.js";
 import { makeTrain } from "./train.js";
@@ -12,16 +12,20 @@ import { L } from "./lines.js";
 import { openKit, OURS } from "./santa/kit.js";
 import { Scenes } from "./santa/scenes.js";
 import { Film } from "./film.js";
+import { TAPES } from "./santa/band.js";
 
 const ask = new URLSearchParams(location.search), touch = matchMedia("(pointer: coarse)").matches, low = ask.has("low") || (touch && !ask.has("high")), auto = !ask.has("steps"), board = document.getElementById("board");
 const canvas = document.getElementById("view"), r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: !auto });
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
-const outside = new THREE.Scene(), inside = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 1.2, 160000), sky = new Sky(r, outside, inside); sky.sun.shadow.mapSize.setScalar(low ? 1536 : 3072);
-let ratio = Math.min(devicePixelRatio, 2);
+const outside = new THREE.Scene(), inside = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 1.2, 160000), sky = new Sky(r, outside, inside); sky.sun.shadow.mapSize.setScalar(low ? 2048 : 4096);
+let ratio = Math.min(devicePixelRatio, low ? 2.5 : 2);
 const fit = () => { r.setPixelRatio(ratio); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener("resize", fit); fit();
 
-const label = board?.innerHTML; if (board) { board.disabled = true; board.textContent = "Laying the track…"; }
-const [line, kit] = await Promise.all([Line.load(), openKit()]), world = new World(r, outside, line, low); await world.load(); if (board) board.textContent = "Coupling the cars…";
+// The bar on the title. It only moves forward: files first, then the country round the station, then a trial run of every picture.
+const box = document.getElementById("load"), fill = document.querySelector("#load i"), say = document.querySelector("#load b"), what = document.querySelector("#load span"), nap = (ms = 0) => new Promise((q) => setTimeout(q, ms)); let loaded = 0;
+const progress = (p, text) => { loaded = Math.max(loaded, Math.min(1, p)); const n = Math.round(loaded * 100); fill.style.transform = `scaleX(${loaded})`; say.textContent = n + "%"; box.setAttribute("aria-valuenow", n); if (text) what.textContent = text; };
+const BOOT = 13, boot = setInterval(() => progress(0.25 * Math.min(1, files.done / BOOT)), 100); progress(0.01, "Laying the track");
+const [line, kit] = await Promise.all([Line.load(), openKit()]), world = new World(r, outside, line, low); await world.load(); what.textContent = "Coupling the cars";
 const ride = new Ride(line), [train, way] = await Promise.all([makeTrain({ line, outside, inside, kit, low }), makeWay({ line, outside, ground: (x, z) => world.height(x, z), low })]); ride.trainLength = train.length; way.sink?.(world.strip.h);
 const VIEWS = ["film", "seat", "cab", "chase"]; let view = VIEWS.includes(ask.get("view")) ? ask.get("view") : "film", time = ask.get("time") ?? "sunset", now = 0; sky.set(time, true);
 if (ask.has("s")) { ride.s = +ask.get("s"); }
@@ -78,7 +82,7 @@ function step(dt) {
 }
 // On a machine that is too slow there is less to see, but what is there stays sharp.
 const LESS = [
-  () => { world.strip.density = 0.5; world.nearTrees(low ? 55 : 95); }, () => { world.reach *= 0.75; sky.shadows(low ? 1024 : 2048); }, () => { world.strip.density = 0.2; world.nearTrees(45); }, () => { ratio = Math.min(ratio, 1.7); fit(); },
+  () => { ratio = Math.min(ratio, 2); fit(); }, () => { world.strip.density = 0.6; world.nearTrees(low ? 75 : 130); }, () => { world.reach *= 0.75; sky.shadows(low ? 1536 : 3072); }, () => { world.strip.density = 0.35; world.nearTrees(low ? 55 : 95); }, () => { ratio = Math.min(ratio, 1.7); fit(); },
   () => { world.reach = Math.max(2000, world.reach * 0.7); sky.shadows(1024); }, () => { world.strip.density = 0; world.nearTrees(35); }, () => { ratio = Math.min(ratio, low ? 1.5 : 1.25); fit(); }];
 const ENOUGH = low ? 1 / 27 : 1 / 42; // phones hold back to 30 pictures a second when they save power: that is not slowness
 let last = performance.now(), level = 0, before = 0, idle = 0, times = [];
@@ -87,7 +91,26 @@ function pace(d) {
   const t = times.sort((a, b) => a - b)[60]; times = []; if (before && t > before * 0.94) idle++; else idle = 0; if (t < ENOUGH || idle >= 3) { before = 0; if (idle >= 3) level = 99; return; } before = t; LESS[level++](); // taking more away does not help: the screen itself is slow
 }
 function frame(t) { requestAnimationFrame(frame); const d = (t - last) / 1000; last = t; if (d <= 0) return; step(Math.min(d, 0.1)); draw(); pace(d); }
-const open = () => { if (board && board.disabled) { board.disabled = false; board.innerHTML = label; } };
-if (auto) { requestAnimationFrame(frame); const wait = setInterval(() => { if (world.ready(cam.position, 900) >= 1) { clearInterval(wait); open(); } }, 200); setTimeout(open, 15000); }
+const open = () => { document.body.classList.remove("loading"); board.disabled = false; };
+// A drawing surface that was taken away (a phone does that to a page in the background) comes back empty: start afresh.
+canvas.addEventListener("webglcontextlost", (e) => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => location.reload());
+async function load() {
+  clearInterval(boot); const t0 = performance.now(), late = (s) => performance.now() - t0 > s * 1000;
+  // The country, as far as one sees. On a very slow line what is near will do; the rest comes during the ride.
+  for (;;) {
+    step(0.001); way.build(ride.s, 30); const eye = cam.position, a = world.ready(eye, world.reach), b = world.strip.ready(), c = way.ready(ride.s), all = 0.7 * a + 0.15 * b + 0.15 * c; progress(0.25 + 0.5 * all, all < 0.35 ? "Raising the Alps" : all < 0.7 ? "Building the villages" : "Planting the trees");
+    if (all >= 1 || (late(45) && world.ready(eye, 1200) >= 1 && b >= 1) || late(100)) break; await nap(15);
+  }
+  // Pictures to the graphics card, sheet music and instruments: a little at a time.
+  const list = world.pictures(), jobs = [...list.map((t) => () => t.onUpdate && r.initTexture(t)), ...TAPES.map((id) => () => kit.early(id))]; let end = performance.now() + 30;
+  for (let i = 0; i < jobs.length; i++) { jobs[i](); if (performance.now() > end) { progress(0.75 + 0.12 * i / jobs.length, i < list.length ? "Painting the fields" : "Tuning the band"); await nap(); end = performance.now() + 30; } }
+  progress(0.87, "Waking the elves"); await nap(); await Promise.race([Promise.all([r.compileAsync(outside, cam), r.compileAsync(inside, cam)]), nap(15000)]);
+  // Each kind of picture is drawn once, unseen, so that nothing halts at the first cut.
+  const was = [view, title], tour = [["film", "santa"], ["film", "diner"], ["film", "folk"], ["seat"], ["cab"], ["chase"], ["film", "leaving"], ["film", "high"], ["film", "platform"]]; title = false;
+  for (const [i, [v, shot]] of tour.entries()) { view = v; cut = 1; if (shot) film.hold(shot, ride.s); step(0.001); draw(); progress(0.89 + 0.11 * (i + 1) / tour.length, "Waking the elves"); await nap(); }
+  [view, title] = was; film.rewind(); cut = 1; step(0.001); draw(); progress(1, "All aboard"); await nap(350);
+  world.many = 6; last = performance.now(); requestAnimationFrame(frame); open();
+}
+if (auto) await load();
 // For pictures in tests: ?steps, then await shot({...}).
-else window.shot = async (o) => { if (o.view || o.s !== undefined) title = false; if (o.view) { view = o.view; cut = 1; look.yaw = o.yaw ?? 0; look.pitch = o.pitch ?? 0; look.far = o.far ?? 1; } if (o.fly !== undefined) scenes.fly = o.fly; if (o.shot) { film.i = 0; film.t = 0; film.open = 0; film.shot = o.shot; film.long = 1e9; film.was = !ride.stopped; film.anchor = (o.s ?? ride.s) + 20; film.side = o.side ?? 1; film.lift = undefined; } if (o.time) { sky.set(o.time, true); time = o.time; } if (o.s !== undefined) { ride.s = o.s; ride.v = o.v ?? 38; ride.stopped = false; } if (o.reach) world.reach = o.reach; const s0 = ride.s, v0 = ride.v, t0 = performance.now(); do { step(0.016); if (o.s !== undefined) { ride.s = s0; ride.v = v0; } if (o.doors !== undefined) ride.doors = o.doors; await new Promise((q) => setTimeout(q, 40)); } while ((world.busy || world.strip.busy || world.ready(cam.position, world.reach) < 1 || performance.now() - t0 < 1500) && performance.now() - t0 < 30000); cut = 1; step(0.016); const t1 = performance.now(); draw(); return { ms: performance.now() - t1, calls: r.info.render.calls, tris: r.info.render.triangles, s: ride.s, v: ride.v }; }, open(), window.game = { ride, world, train, way, sky, cam, step, draw, r, film, scenes, kit, inside }, window.ok = 1;
+else window.shot = async (o) => { if (o.view || o.s !== undefined) title = false; if (o.view) { view = o.view; cut = 1; look.yaw = o.yaw ?? 0; look.pitch = o.pitch ?? 0; look.far = o.far ?? 1; } if (o.fly !== undefined) scenes.fly = o.fly; if (o.shot) { film.hold(o.shot, o.s ?? ride.s, o.side); } if (o.time) { sky.set(o.time, true); time = o.time; } if (o.s !== undefined) { ride.s = o.s; ride.v = o.v ?? 38; ride.stopped = false; } if (o.reach) world.reach = o.reach; const s0 = ride.s, v0 = ride.v, t0 = performance.now(); do { step(0.016); if (o.s !== undefined) { ride.s = s0; ride.v = v0; } if (o.doors !== undefined) ride.doors = o.doors; await new Promise((q) => setTimeout(q, 40)); } while ((world.busy || world.strip.busy || world.ready(cam.position, world.reach) < 1 || performance.now() - t0 < 1500) && performance.now() - t0 < 30000); cut = 1; step(0.016); const t1 = performance.now(); draw(); return { ms: performance.now() - t1, calls: r.info.render.calls, tris: r.info.render.triangles, s: ride.s, v: ride.v }; }, clearInterval(boot), open(), window.game = { ride, world, train, way, sky, cam, step, draw, r, film, scenes, kit, inside }, window.ok = 1;

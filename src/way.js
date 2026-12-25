@@ -10,12 +10,12 @@ import { Meeting } from "./way/meet.js";
 import { L as WHERE } from "./lines.js";
 
 export async function makeWay({ line, outside, ground, low = false }) {
-  const AHEAD = low ? 6 : 9, BEHIND = low ? 2 : 4, NEAR = low ? 150 : 230;
+  const AHEAD = low ? 8 : 11, BEHIND = low ? 3 : 4, NEAR = low ? 230 : 300;
   const [railsBin, platBin, roadBin] = await Promise.all(["rails.bin", "platforms.bin", "roads.bin"].map(grab));
   const near = new Near(line), tracks = new Tracks(line, near, railsBin), stations = new Stations(line, tracks, readPlatforms(near, platBin)), roads = new Roads(line, near, tracks, roadBin), beside = new Beside(line, tracks, stations);
   const M = makeMaterials(), digits = M.board(numbers()), sleeper = [sleeperGeometry(true), sleeperGeometry(false)], boards = new Map(), parts = new Map(), root = new THREE.Group(); outside.add(root);
   const board = (st) => { let m = boards.get(st.id); if (!m) boards.set(st.id, m = M.board(plate(st))); return m; };
-  const traffic = new Traffic(roads, outside, low ? 60 : 130), meeting = new Meeting(line, tracks, outside, M.paint);
+  const traffic = new Traffic(roads, outside, low ? 90 : 130), meeting = new Meeting(line, tracks, outside, M.paint);
   const uNight = { on: false };
 
   // Built step by step; every `yield` is a place to stop for this frame.
@@ -55,9 +55,11 @@ export async function makeWay({ line, outside, ground, low = false }) {
       if (close_) P.nearDone = true; else P.done = true; if (performance.now() > end) return false;
     }
   }
+  // How much of it stands, 0..1.
+  const ready = (s) => { const at = clamp(Math.floor(s / PART), 0, tracks.count - 1); let a = 0, b = 0; for (let c = Math.max(0, at - BEHIND); c <= Math.min(tracks.count - 1, at + AHEAD); c++) { b++; if (parts.get(c)?.done) a++; } return a / b; };
   let was = 0;
   return {
-    root, tracks, stations, beside, roads, traffic, meeting, build, sink: (heights) => tracks.sink(heights, stations),
+    root, tracks, stations, beside, roads, traffic, meeting, build, ready, sink: (heights) => tracks.sink(heights, stations),
     update(eye, s, v, dt, { night = 0, clock } = {}) {
       if (clock !== undefined) M.uClock.value = clock % 86400;
       // After a jump more time may be taken, so that nothing is missing for long.

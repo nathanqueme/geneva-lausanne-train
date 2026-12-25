@@ -12,6 +12,8 @@ The title screen has a button for each, and one to swap the direction (`?way=out
 
 The train leaves four seconds after boarding.
 
+Before that the title shows a bar while everything round the station is fetched, sent to the graphics card and drawn once (`load()` in `src/main.js`). A device that cannot keep up gets less, step by step (`LESS`).
+
 ## Santa, his carriages and the scenes beside the track
 
 `src/santa/kit.wasm` holds the two carriages, everybody in them, the scenes outside and the sheet music of the band. It is written in Blood, in the folder `v4/kit` of the repository `bloody-santa`; there `blood build v4/kit --emit cdylib --target wasm32-unknown-unknown -o build/kit.wasm` makes it. `kit.js` and `skin.js` draw what it says, `cabin.js` is the inside of the train, `scenes.js` decides who stands where, `band.js` plays the music. The camera of the film is `src/film.js`.

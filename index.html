@@ -12,14 +12,15 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c0d14'/%3E%3Cpath d='M4 21c6 0 7-9 13-9s6-4 11-5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='17' cy='12' r='4' fill='%23ffc766'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/style.css">
 </head>
-<body>
+<body class="loading">
 <canvas id="view" aria-label="View from the train"></canvas>
 <div id="ui" class="intro">
   <section id="start">
     <div class="ways"><nav class="lines" id="lines" aria-label="Which line"></nav><a class="swap" id="swap" href="#"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>Swap direction</a></div>
     <h1>Genève <span>–</span> Lausanne</h1>
     <p class="lead">60 km of real track, real houses and the real Alps</p>
-    <button id="board" disabled>Getting the train ready…</button>
+    <div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><p><span>Laying the track</span><b>0%</b></p><div><i></i></div></div>
+    <button id="board" disabled>Board the train</button>
     <p class="credits">© swisstopo · © OpenStreetMap contributors, Overture Maps Foundation · Contains modified Copernicus Sentinel data 2025 · Terrain: Mapzen/AWS terrain tiles</p>
   </section>
 </div>

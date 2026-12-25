@@ -1,12 +1,12 @@
 // The ground right beside the train: sharp edges, exact banks and ditches, and real blades of grass where it is green.
 import * as THREE from "three";
-import { DATA, grab, outdoors, clamp, rnd } from "./core.js";
+import { DATA, grab, get, letGo, outdoors, clamp, rnd } from "./core.js";
 import { GROUND } from "./ground.js";
 import { L } from "./lines.js";
 
 const C = 256, ROWS = 64, COLS = 43, HALF = 64; // see tools/strip.py
 export class Strip {
-  constructor(line, scene, detail, low) { this.line = line.out ?? line; line = this.line; this.scene = scene; this.detail = detail; this.low = low; this.parts = new Map(); this.busy = 0; this.n = Math.ceil(line.length / C); this.reach = low ? 700 : 1500; this.density = 1; }
+  constructor(line, scene, detail, low) { this.line = line.out ?? line; line = this.line; this.scene = scene; this.detail = detail; this.low = low; this.parts = new Map(); this.busy = 0; this.n = Math.ceil(line.length / C); this.reach = low ? 1000 : 1800; this.density = 1; }
   async load() {
     const d = new Int16Array(await grab("strip.bin")), n = d.length / COLS; this.h = new Float32Array(d.length); for (let c = 0; c < COLS; c++) { let v = 0; for (let r = 0; r < n; r++) { v += d[r * COLS + c]; this.h[r * COLS + c] = v / 50; } } this.rows = n;
     const I = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) { const a = r * COLS + c, b = a + COLS; I.push(a, b, a + 1, b, b + 1, a + 1); } this.index = new THREE.BufferAttribute(new Uint16Array(I), 1); this.tuft = tuft(); this.blades = blades();
@@ -20,12 +20,12 @@ export class Strip {
     const R = 55, { p, n } = this.line, st = o.step; for (let i = 0; i < n; i++) { const x = p[i * 3] - o.x + 500, z = p[i * 3 + 2] - o.z + 500; if (x < -R || z < -R || x > 1000 + R || z > 1000 + R) continue; for (let r = Math.max(0, Math.ceil((z - R) / st)); r <= Math.min(o.n - 1, (z + R) / st); r++) for (let c = Math.max(0, Math.ceil((x - R) / st)); c <= Math.min(o.n - 1, (x + R) / st); c++) { const j = r * o.n + c; if (o.low[j] === o.h[j] && (c * st - x) ** 2 + (r * st - z) ** 2 < R * R) o.low[j] -= 1.4; } }
   }
   async open(k) {
-    const get = async (d) => createImageBitmap(await (await fetch(DATA + `${d}/${k}.webp`)).blob()), [b, e] = await Promise.all([get("h"), get("e")]); if (!this.parts.has(k)) { b.close(); e.close(); return; }
-    const make = (i, srgb) => { const t = new THREE.Texture(i); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; if (!srgb) t.format = THREE.RedFormat; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; }, map = make(b, true), edge = make(e, false);
+    const one = async (d) => createImageBitmap(await get(DATA + `${d}/${k}.webp`, "blob")), [b, e] = await Promise.all([one("h"), one("e")]); if (!this.parts.has(k)) { b.close(); e.close(); return; }
+    const make = (i, srgb) => { const t = new THREE.Texture(i); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; if (!srgb) t.format = THREE.RedFormat; t.anisotropy = 16; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return letGo(t); }, map = make(b, true), edge = make(e, false);
     const c0 = this.at(Math.min(this.line.length, k * C + C / 2)), P = new Float32Array((ROWS + 1) * COLS * 3), T = new Float32Array((ROWS + 1) * COLS * 2);
     for (let r = 0, i = 0; r <= ROWS; r++) { const f = this.frame(k * C + r * 4); for (let c = 0; c < COLS; c++, i++) { const o = c / (COLS - 1) * 128 - HALF, edge = c === 0 || c === COLS - 1 ? 0.6 : -0.03; P[i * 3] = f[0] + f[3] * o - c0[0]; P[i * 3 + 1] = f[1] + this.h[Math.min(this.rows - 1, k * 64 + r) * COLS + c] - c0[1] - edge; P[i * 3 + 2] = f[2] + f[4] * o - c0[2]; T[i * 2] = r / ROWS; T[i * 2 + 1] = c / (COLS - 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.BufferAttribute(T, 2)); g.setIndex(this.index); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.mat(map, edge)); m.position.set(...c0); m.receiveShadow = true; this.scene.add(m);
-    const N = this.low ? 12000 : 26000, A = new Float32Array(N * 4), B = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = rnd(i, k), q = rnd(i, k + 999), s = a * C, side = q < 0.5 ? -1 : 1, w = Math.abs(q * 2 - 1), o = side * (3.4 + 44 * w * w); const f = this.frame(k * C + s); A[i * 4] = f[0] + f[3] * o - c0[0]; A[i * 4 + 1] = f[1] + this.over(k * C + s, o) - c0[1] - 0.02; A[i * 4 + 2] = f[2] + f[4] * o - c0[2]; A[i * 4 + 3] = rnd(i, 7); B[i * 4] = a; B[i * 4 + 1] = (o + HALF) / 128; B[i * 4 + 2] = Math.min(Math.abs(o), 99); }
+    const N = this.low ? 20000 : 34000, A = new Float32Array(N * 4), B = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = rnd(i, k), q = rnd(i, k + 999), s = a * C, side = q < 0.5 ? -1 : 1, w = Math.abs(q * 2 - 1), o = side * (3.4 + 44 * w * w); const f = this.frame(k * C + s); A[i * 4] = f[0] + f[3] * o - c0[0]; A[i * 4 + 1] = f[1] + this.over(k * C + s, o) - c0[1] - 0.02; A[i * 4 + 2] = f[2] + f[4] * o - c0[2]; A[i * 4 + 3] = rnd(i, 7); B[i * 4] = a; B[i * 4 + 1] = (o + HALF) / 128; B[i * 4 + 2] = Math.min(Math.abs(o), 99); }
     const t = new THREE.InstancedBufferGeometry().copy(this.tuft); t.instanceCount = N; t.setAttribute("aA", new THREE.InstancedBufferAttribute(A, 4)); t.setAttribute("aB", new THREE.InstancedBufferAttribute(B, 4)); t.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 170); const q = new THREE.Mesh(t, this.grassMat(map, edge)); q.position.copy(m.position); q.userData.n = N; q.receiveShadow = true; this.scene.add(q); this.parts.set(k, { m, q, map, edge });
   }
   mat(map, edge) { return outdoors(new THREE.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), (s) => { s.uniforms.tD = { value: this.detail }; s.uniforms.tE = { value: edge }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <project_vertex>", "#include <project_vertex>\n vAt = (modelMatrix * vec4(position, 1.0)).xyz;");
@@ -38,8 +38,10 @@ export class Strip {
     for (const [k, o] of this.parts) { const d = Math.abs((k + 0.5) * C - s); if (o.m) { if (d > this.reach + 500) { this.scene.remove(o.m, o.q); o.m.geometry.dispose(); o.q.geometry.dispose(); o.m.material.dispose(); o.q.material.dispose(); o.map.image.close?.(); o.map.dispose(); o.edge.image.close?.(); o.edge.dispose(); this.parts.delete(k); } else { o.q.visible = d < 235 && this.density > 0; o.q.geometry.instanceCount = o.q.userData.n * this.density | 0; } } }
     this.s = s; this.pump();
   }
+  // How much of the ground beside the track is there, 0..1.
+  ready() { const c = Math.floor((this.s ?? 0) / C), r = Math.ceil(this.reach / C); let a = 0, b = 0; for (let k = Math.max(0, c - r); k <= Math.min(this.n - 1, c + r); k++) { b++; if (this.parts.get(k)?.m) a++; } return b ? a / b : 1; }
   pump() {
-    const c = Math.floor(this.s / C), r = Math.ceil(this.reach / C); for (let i = 0; i <= r && this.busy < 3; i++) for (const k of [c + i, c - i]) if (k >= 0 && k < this.n && !this.parts.has(k) && this.busy < 3) { this.busy++; this.parts.set(k, {}); this.open(k).catch((e) => { console.warn("strip", k, e); }).finally(() => { this.busy--; this.pump(); }); }
+    const c = Math.floor(this.s / C), r = Math.ceil(this.reach / C); for (let i = 0; i <= r && this.busy < 6; i++) for (const k of [c + i, c - i]) if (k >= 0 && k < this.n && !this.parts.has(k) && this.busy < 6) { this.busy++; this.parts.set(k, {}); this.open(k).catch((e) => { console.warn("strip", k, e); }).finally(() => { this.busy--; this.pump(); }); }
   }
 }
 function tuft() { const P = [], T = [], N = []; for (let i = 0; i < 3; i++) { const a = i * 1.05, x = Math.cos(a) * 0.55, z = Math.sin(a) * 0.55, v = [[-x, 0, -z], [x, 0, z], [x, 1, z], [-x, 1, -z]], t = [[0, 0], [1, 0], [1, 1], [0, 1]]; for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...v[j]); T.push(...t[j]); N.push(0, 1, 0); } } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(T, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); return g; }

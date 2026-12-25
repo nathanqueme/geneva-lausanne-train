@@ -5,7 +5,7 @@
 //  - onView / onTime are called when the player chooses, not at the beginning: start the scene with the same `view` and `time`.
 //  - Choosing a time of day also sets ride.clock. Pass `view` to update() if main can change it on its own.
 //  - #ui lets the pointer through: drag, wheel and pinch on the picture reach the canvas (#view).
-//  - While loading, main may write into the button: document.getElementById("board").textContent = "…".
+//  - While loading there is a bar in place of the button, see load() in main.js.
 import { L as WHERE } from "./lines.js";
 
 const VIEWS = [["film", "Cinematic"], ["seat", "Window seat"], ["cab", "Driver’s cab"], ["chase", "Outside"]];
@@ -126,6 +126,5 @@ export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onSta
     stops.forEach((b, k) => { b.classList.toggle("past", k < i); b.classList.toggle("now", k === i); });
   }
   setView(view); setTime(time); setFast(ride.fast || 1); update(1);
-  board.disabled = false; board.textContent = "Board the train";
   return api;
 }

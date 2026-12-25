@@ -8,3 +8,7 @@ const link = (line, back) => { const a = new URLSearchParams(location.search); a
 const name = (line, back) => { const q = heading(line, back); return `${q.from} – ${q.to}`; };
 $("#lines").innerHTML = Object.keys(LINES).map((k) => `<a href="${link(k, BACK)}"${k === LINE ? ' aria-current="page"' : ""}>${name(k, BACK)}</a>`).join("");
 $("#swap").href = link(LINE, !BACK); $("#swap").setAttribute("aria-label", `Swap direction: ${name(LINE, !BACK)}`);
+
+// If something could not be fetched, say so and offer to try again, instead of a bar that stands still.
+const broken = (e) => { if (!document.body.classList.contains("loading") || $("#again")) return; console.error(e.reason ?? e.error ?? e.message); $("#load span").textContent = "The connection broke off."; $("#load b").outerHTML = '<button id="again">Try again</button>'; $("#again").addEventListener("click", () => location.reload()); };
+addEventListener("error", broken); addEventListener("unhandledrejection", broken);
