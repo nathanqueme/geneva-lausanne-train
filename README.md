@@ -13,7 +13,7 @@ npm run dev      # http://localhost:5173
 npm run build    # writes dist/
 ```
 
-On Vercel: import the repository and keep the settings it proposes (Vite).
+On Vercel: import the repository once; the settings are in `vercel.json`. After that every push to `main` goes live and every other branch gets a preview address.
 
 ## What it is made of
 
