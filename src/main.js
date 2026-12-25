@@ -13,7 +13,7 @@ const ask = new URLSearchParams(location.search), touch = matchMedia("(pointer: 
 const canvas = document.getElementById("view"), r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: !auto });
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
 const outside = new THREE.Scene(), inside = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 1.2, 160000), sky = new Sky(r, outside, inside); sky.sun.shadow.mapSize.setScalar(low ? 1536 : 3072);
-let ratio = Math.min(devicePixelRatio, low ? 1.5 : 1.75);
+let ratio = Math.min(devicePixelRatio, 2);
 const fit = () => { r.setPixelRatio(ratio); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener("resize", fit); fit();
 
 const label = board?.innerHTML; if (board) { board.disabled = true; board.textContent = "Laying the track…"; }
@@ -55,7 +55,7 @@ function aimCamera(dt, s, view) {
   cam.position.copy(eye); cam.lookAt(to); if (Math.abs(cam.fov - fov) > 0.01) cam.fov = fov; cut = 0;
 }
 function draw() {
-  r.info.reset(); const view = drawn; cam.near = view === "seat" || view === "cab" ? 0.9 : 1.2; cam.far = 160000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); world.reflect(cam); r.setRenderTarget(null); r.clear(); r.render(outside, cam);
+  r.info.reset(); const view = drawn; cam.near = view === "seat" || view === "cab" ? 0.9 : 1.2; cam.far = 160000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); world.reflect(cam, auto && !cut && (view === "seat" || view === "cab") ? 3 : 1); r.setRenderTarget(null); r.clear(); r.render(outside, cam);
   if (view === "seat" || view === "cab") { r.clearDepth(); cam.near = 0.04; cam.far = 60; cam.updateProjectionMatrix(); r.shadowMap.autoUpdate = false; r.render(inside, cam); r.shadowMap.autoUpdate = true; }
 }
 const pad = (x) => String(Math.floor(x)).padStart(2, "0"), dir = new THREE.Vector3(); let drawn = view;
@@ -65,9 +65,17 @@ function step(dt) {
   world.update(cam.position, dir, at, seen === "chase" ? { a: cam.position, b: to } : null); way.update(cam.position, at, v, dt, { night, clock: ride.clock }); sky.update(dt, a.copy(cam.position).addScaledVector(b.copy(dir).setY(0).normalize(), low ? 45 : 95), low ? 85 : 150);
   ui.update(dt, { s: ride.s, view }); sound.update(ride, dt, view);
 }
-// The picture gets smaller, not slower, on machines that need it.
-let last = performance.now(), slow = 0, count = 0;
-function frame(t) { requestAnimationFrame(frame); const d = (t - last) / 1000; last = t; if (d <= 0) return; step(Math.min(d, 0.1)); draw(); if (d < 0.25) { slow = mix(slow || d, d, 0.04); if (++count > 90 && document.visibilityState === "visible") { if (slow > 1 / 38 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.85); fit(); count = 0; } else if (slow > 1 / 26 && world.reach > 3000) { world.reach *= 0.75; count = 0; } } } }
+// On a machine that is too slow there is less to see, but what is there stays sharp.
+const LESS = [
+  () => { world.strip.density = 0.5; world.nearTrees(low ? 55 : 95); }, () => { world.reach *= 0.75; sky.shadows(low ? 1024 : 2048); }, () => { world.strip.density = 0.2; world.nearTrees(45); }, () => { ratio = Math.min(ratio, 1.7); fit(); },
+  () => { world.reach = Math.max(2000, world.reach * 0.7); sky.shadows(1024); }, () => { world.strip.density = 0; world.nearTrees(35); }, () => { ratio = Math.min(ratio, low ? 1.5 : 1.25); fit(); }];
+const ENOUGH = low ? 1 / 27 : 1 / 42; // phones hold back to 30 pictures a second when they save power: that is not slowness
+let last = performance.now(), level = 0, before = 0, idle = 0, times = [];
+function pace(d) {
+  if (d > 0.25 || document.visibilityState !== "visible" || held || intro !== null || level >= LESS.length) return; times.push(d); if (times.length < 100) return;
+  const t = times.sort((a, b) => a - b)[60]; times = []; if (before && t > before * 0.94) idle++; else idle = 0; if (t < ENOUGH || idle >= 3) { before = 0; if (idle >= 3) level = 99; return; } before = t; LESS[level++](); // taking more away does not help: the screen itself is slow
+}
+function frame(t) { requestAnimationFrame(frame); const d = (t - last) / 1000; last = t; if (d <= 0) return; step(Math.min(d, 0.1)); draw(); pace(d); }
 const open = () => { if (board && board.disabled) { board.disabled = false; board.innerHTML = label; } };
 if (auto) { requestAnimationFrame(frame); const wait = setInterval(() => { if (world.ready(cam.position, 900) >= 1) { clearInterval(wait); open(); } }, 200); setTimeout(open, 15000); }
 // For pictures in tests: ?steps, then await shot({...}).

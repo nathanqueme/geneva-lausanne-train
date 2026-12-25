@@ -17,7 +17,7 @@ def shp(f,filt,cols=[]):
             if q.geom_type=='Polygon': out.append((Polygon(en(q.exterior.coords),[en(i.coords) for i in q.interiors]),x))
             elif q.geom_type=='LineString': out.append((LineString(en(q.coords)),x))
     return out
-def setup():
+def setup(dxf=True):
     global LAKE,VINE,OB,BR,RAIL,DX,PLAT,OUT_
     OUT_={tuple(x) for x in json.load(open(G+'clash.json'))}
     b=[g.buffer(4) for g,_ in shp('infrastructure',(pc.field('class')=='platform'))]; b=[g for g in b if g.geom_type=='Polygon']; PLAT=(b,STRtree(b)); global PC; PC=cKDTree(np.array([g.centroid.coords[0] for g in b]))
@@ -28,7 +28,7 @@ def setup():
     b=[g for g,x in s if 'is_bridge' in fl(x)]; BR=(b,STRtree(b))
     b=[g for g,x in s if x['subtype']=='rail' and x['class'] not in('subway','tram','funicular') and not fl(x)&{'is_tunnel','is_disused','is_abandoned'}]; RAIL=(b,STRtree(b))
     DX={}
-    for f in sorted(os.listdir(G+'bld')):
+    for f in sorted(os.listdir(G+'bld')) if dxf else []:
         a=np.load(G+'bld/'+f); v,fc,bi,ly=a['v'],a['f'],a['b'],a['l']
         if not len(fc): continue
         o=np.argsort(bi,kind='stable'); fc,bi=fc[o],bi[o]; st=np.flatnonzero(np.r_[True,np.diff(bi)>0,True])
@@ -49,6 +49,10 @@ def grid(d,t,n):
     return g
 def buildings(t,x0,y0,h0,dtm,full,dsm):
     pos=[];uv=[];st=[]; cov=[]
+    f=G+f'img1/{t}.jpg'; f=f if os.path.exists(f) else G+f'img2/{t}.jpg'; pic=np.asarray(Image.open(f)) if os.path.exists(f) else np.full((8,8,3),128,'u1'); pn=pic.shape[0]
+    def roof(c): # one colour for the whole roof: what the photograph shows most, as 5+6+5 bits
+        k=pic[np.clip(((y0+1000-c[:,1])/1000*pn).astype(int),0,pn-1),np.clip(((c[:,0]-x0)/1000*pn).astype(int),0,pn-1)].astype(float); l=k.sum(1); k=k[(l>=np.percentile(l,35))&(l<=np.percentile(l,85))] if len(k)>5 else k; q=np.median(k,0) if len(k) else np.array([128.,120,115]); m=q.mean(); q=np.clip(m+(q-m)*1.15,0,255); q=q*max(1,58/max(m,1)); q=np.clip(q,0,255).astype(int)
+        v=(q[0]>>3)<<11|(q[1]>>2)<<5|(q[2]>>3); return v-65536 if v>32767 else v
     def add(tri,ground,fid,force=None):
         a=tri[:,1]-tri[:,0]; b=tri[:,2]-tri[:,0]; nr=np.cross(a,b); ar=np.linalg.norm(nr,axis=1); k=ar>.05; tri,nr,ar=tri[k],nr[k],ar[k]
         if not len(tri): return
@@ -68,6 +72,9 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
             for g in key.values():
                 a=nr[g[0]]; tx,ty=-a[1],a[0]; u=(tri[g][...,0]-x0)*tx+(tri[g][...,1]-y0)*ty; u-=u.min(); W=u.max(); bay=max(0,round(W/(6. if typ==2 else 2.9))) if W>1.8 else 0
                 U[g,:,0]=(u/max(W,.1)*bay) if bay else -1; U[g,:,1]=(tri[g][...,2]-ground)/fh
+        up=np.flatnonzero(~wall)
+        if len(up): # the colour at many places on the roof, larger faces more often
+            wt=np.random.default_rng(fid).random((160,2)); wt=np.where(wt.sum(1,keepdims=True)>1,1-wt,wt); a=np.abs(np.cross(tri[up,1]-tri[up,0],tri[up,2]-tri[up,0])[:,2])+1e-6; i=up[np.searchsorted(np.cumsum(a)/a.sum(),(np.arange(160)+.5)/160).clip(0,len(up)-1)]; q=tri[i,0]+wt[:,:1]*(tri[i,1]-tri[i,0])+wt[:,1:]*(tri[i,2]-tri[i,0]); U[up,:,0]=roof(q)/200
         pos.append(tri.reshape(-1,3)); uv.append(U.reshape(-1,2)); st.append(np.repeat(np.c_[np.where(wall,typ+1,0),np.full(len(tri),fid),np.full(len(tri),min(255,max(1,fl))),np.zeros(len(tri))],3,0))
     def g_at(x,y): return dtm[min(499,max(0,int((y0+1000-y)/2))),min(499,max(0,int((x-x0)/2)))]
     n=0
@@ -114,7 +121,7 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
     P=np.concatenate(pos);U=np.concatenate(uv);S=np.concatenate(st).astype('u1')
     a=np.zeros(len(P),dtype=[('p','<i2',3),('u','<i2',2),('s','u1',2),('f','u1',2)])
     a['p'][:,0]=np.clip((P[:,0]-x0-500)*50,-32767,32767);a['p'][:,1]=np.clip((P[:,2]-h0)*50,-32767,32767);a['p'][:,2]=np.clip(-(P[:,1]-y0-500)*50,-32767,32767)
-    a['u']=np.clip(U*200,-32767,32767);a['s']=S[:,:2];a['f']=S[:,2:]
+    a['u']=np.clip(np.round(U*200),-32768,32767);a['s']=S[:,:2];a['f']=S[:,2:]
     return a.tobytes(),len(a),cv,(n,m2)
 def trees(t,x0,y0,h0,dtm3,cv,dist):
     full=dist<700 and os.path.exists(G+f'dsm/{t}.npy'); n=1000 if full else 250; c=1000/n
@@ -197,7 +204,7 @@ def tile(t):
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); setup(); ts=[t for t in sorted(D,key=D.get)]
     if len(sys.argv)>1: ts=sys.argv[1].split(',')
-    with Pool(3) as p: r=list(p.imap_unordered(tile,ts,chunksize=2))
+    with Pool(4) as p: r=list(p.imap_unordered(tile,ts,chunksize=2))
     if len(ts)<30: [print(x) for x in r]
     print('tiles',len(r),'MB',sum(x[-1] for x in r)/1e6,'tris',sum(x[3] for x in r)/1e6,'trees',sum(x[4] for x in r)/1e6,'vines',sum(x[5] for x in r))
     json.dump({x[0]:[round(x[1]),round(x[2],2)] for x in r},open(G+'done.json','w'))

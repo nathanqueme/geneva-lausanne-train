@@ -135,7 +135,7 @@ float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
   // Roads (way.z 1 two ways, 2 motorway, 3 plain) and platforms (10 + 1 track on the right + 2 track on the left; way.x from the right edge, way.w the width).
   const tar = std({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, way(/* glsl */`
   float u = vRoad.x, v = vRoad.y, k = vRoad.z, w = vRoad.w, fu = max(fwidth(u), 1e-4), fv = max(fwidth(v), 1e-4), big = soft(vSpot.xz * 0.23), line = 0.0;
-  vec3 c = texture2D(uMap, vSpot.xz * 0.45).rgb * vColor.rgb * vColor.rgb * (0.86 + 0.26 * big);
+  vec3 c = texture2D(uMap, vSpot.xz * 0.45).rgb * vColor.rgb * vColor.rgb * vec3(1.05, 1.0, 0.90) * (0.80 + 0.36 * big);
   if (k > 9.5) {
     float side = k - 10.0, r = mod(floor(side + 0.5), 2.0) > 0.5 ? u : 99.0, l = side > 1.5 ? w - u : 99.0, d = min(r, l);
     float slab = clamp((0.42 - d) / fu + 0.5, 0.0, 1.0), joint = band(fract(v / 1.25) * 1.25 - 0.6, 0.008, fv) * slab;

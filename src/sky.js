@@ -28,8 +28,8 @@ export class Sky {
   constructor(renderer, outside, inside) {
     this.r = renderer; this.scenes = [outside, inside]; this.now = {}; this.want = TIMES.noon; Object.assign(this.now, this.copy(TIMES.noon)); this.age = 1e9;
     const g = new THREE.SphereGeometry(1, 48, 32);
-    this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...U, ...S, uBare: { value: 0 } },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 1000.0, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.99999; }`,
+    this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, ...S, uBare: { value: 0 } },
+      vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 1000.0, 1.0); gl_Position = p.xyww; }`,
       fragmentShader: `uniform float uTime, uNight, uHaze, uBare; uniform vec3 uSun, uSunHue, uAir, uGlow; varying vec3 vDir;
 ${SKY}
 void main(){ vec3 v = normalize(vDir), k = clearSky(v); float m = max(dot(v, uSun), 0.0);
@@ -51,14 +51,16 @@ void main(){ vec3 v = normalize(vDir), k = clearSky(v); float m = max(dot(v, uSu
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }` });
-    this.dome = new THREE.Mesh(g, this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -1000; outside.add(this.dome);
+    this.dome = new THREE.Mesh(g, this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = 1000; // last, so only where nothing else is
+    outside.add(this.dome);
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.12; outside.add(this.sun, this.sun.target);
     this.sun2 = new THREE.DirectionalLight(0xffffff, 3); inside.add(this.sun2, this.sun2.target);
     this.pm = new THREE.PMREMGenerator(renderer); this.env = new THREE.Scene(); this.env.add(new THREE.Mesh(g, this.mat.clone()));
     const em = this.env.children[0].material; em.uniforms = { ...this.mat.uniforms, uBare: { value: 1 } }; em.depthTest = false;
     // Below the horizon the light that comes back is the ground's.
-    em.fragmentShader = em.fragmentShader.replace("gl_FragColor = vec4(k, 1.0);", "k = mix(k, (uAir * 0.5 + uSunHue * uPower * uSun.y * 0.18) * vec3(0.42, 0.46, 0.30), smoothstep(0.02, -0.08, v.y)); gl_FragColor = vec4(min(k, vec3(3.0)), 1.0);");
+    em.fragmentShader = em.fragmentShader.replace("gl_FragColor = vec4(k, 1.0);", "k = mix(k, (uAir * 0.5 + uSunHue * uPower * uSun.y * 0.18) * vec3(0.42, 0.46, 0.30), smoothstep(0.02, -0.08, v.y)); k = mix(k, vec3(dot(k, vec3(0.3, 0.6, 0.1))), 0.38); /* or every grey thing turns violet */ gl_FragColor = vec4(min(k, vec3(3.0)), 1.0);");
   }
+  shadows(n) { const s = this.sun.shadow; if (s.mapSize.x <= n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null; }
   copy(t) { const o = {}; for (const k in t) o[k] = t[k].isColor ? t[k].clone() : t[k]; return o; }
   set(name, now = false) { this.want = TIMES[name]; if (now) Object.assign(this.now, this.copy(this.want)); this.age = now ? 1e9 : Math.min(this.age, 5); }
   update(dt, eye, box = 170, turn = null) {
