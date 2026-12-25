@@ -1,5 +1,5 @@
 // Everything written over the picture. The start screen stands in index.html; it comes to life when makeUI is called.
-// makeUI({ line, ride, onView, onTime, onStart, sound, view = "film", time = "sunset" }) -> { update(dt, { s, view }), setView(name), setTime(name), started, view, time }
+// makeUI({ line, ride, onView, onTime, onStart, sound, view = "seat", time = "sunset" }) -> { update(dt, { s, view }), setView(name), setTime(name), started, view, time }
 //  - main makes the ride and the sound, calls ride.update(dt), then ui.update(dt, …) and sound.update(ride, dt, view) every frame.
 //  - The board button calls sound.wake() and ride.board() itself, then onStart(). Before that the train just stands at the first station.
 //  - onView / onTime are called when the player chooses, not at the beginning: start the scene with the same `view` and `time`.
@@ -8,7 +8,7 @@
 //  - While loading there is a bar in place of the button, see load() in main.js.
 import { L as WHERE } from "./lines.js";
 
-const VIEWS = [["film", "Cinematic"], ["seat", "Window seat"], ["cab", "Driver’s cab"], ["chase", "Outside"]];
+const VIEWS = [["seat", "Window seat"], ["cab", "Driver’s cab"], ["chase", "Outside"], ["film", "Cinematic"]];
 const TIMES = [["morning", "Morning", 8], ["noon", "Noon", 12], ["sunset", "Golden hour", 20], ["night", "Night", 22]];
 const P = {
   seat: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 15l5-5 4 4 3-3 4 4",
@@ -26,7 +26,7 @@ const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (tag === "button") e.type = "button"; e.innerHTML = html; return e; };
 const pad = (x) => String(Math.floor(x)).padStart(2, "0"), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onStart = () => {}, sound, view = "film", time = "sunset" }) {
+export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onStart = () => {}, sound, view = "seat", time = "sunset" }) {
   const root = document.getElementById("ui"), W = 1000;
   const viewRow = () => VIEWS.map(([k, name], i) => `<button type="button" data-view="${k}" title="${name} (${i + 1})">${icon(k)}<span>${name}</span></button>`).join("");
   const hud = el("div", "hud", `

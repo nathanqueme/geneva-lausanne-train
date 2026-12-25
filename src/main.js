@@ -27,12 +27,12 @@ const progress = (p, text) => { loaded = Math.max(loaded, Math.min(1, p)); const
 const BOOT = 13, boot = setInterval(() => progress(0.25 * Math.min(1, files.done / BOOT)), 100); progress(0.01, "Laying the track");
 const [line, kit] = await Promise.all([Line.load(), openKit()]), world = new World(r, outside, line, low); await world.load(); what.textContent = "Coupling the cars";
 const ride = new Ride(line), [train, way] = await Promise.all([makeTrain({ line, outside, inside, kit, low }), makeWay({ line, outside, ground: (x, z) => world.height(x, z), low })]); ride.trainLength = train.length; way.sink?.(world.strip.h);
-const VIEWS = ["film", "seat", "cab", "chase"]; let view = VIEWS.includes(ask.get("view")) ? ask.get("view") : "film", time = ask.get("time") ?? "sunset", now = 0; sky.set(time, true);
+const VIEWS = ["seat", "cab", "chase", "film"]; let view = VIEWS.includes(ask.get("view")) ? ask.get("view") : "seat", time = ask.get("time") ?? "sunset", now = 0; sky.set(time, true);
 if (ask.has("s")) { ride.s = +ask.get("s"); }
 const scenes = new Scenes({ kit, line, outside, world, way, ride, low }), film = new Film({ line, world, train, scenes, ride });
 // Behind the title the film already runs: the train stands at the first station, so whoever boards leaves at once.
 let title = !ask.has("s");
-const sound = makeSound(kit), ui = makeUI({ line, ride, sound, view, time, onView: (v) => { view = v; look.yaw = look.pitch = 0; look.far = 1; cut = 1; }, onTime: (t) => { time = t; sky.set(t); }, onStart: () => { if (!title) return; title = false; cut = 1; film.begin(); } });
+const sound = makeSound(kit), ui = makeUI({ line, ride, sound, view, time, onView: (v) => { view = v; look.yaw = look.pitch = 0; look.far = 1; cut = 1; }, onTime: (t) => { time = t; sky.set(t); }, onStart: () => { if (!title) return; title = false; cut = 1; if (view === "film") film.begin(); else film.rewind(); } });
 
 // Looking about: drag, wheel or two fingers.
 const look = { yaw: 0, pitch: 0, far: 1, y: 0, p: 0, f: 1 }, hold = new Map(); let cut = 1, gap = 0;

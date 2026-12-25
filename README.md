@@ -7,7 +7,7 @@ Ride a train in your browser, on real track with the real stops, past real house
 
 The title screen has a button for each, and one to swap the direction (`?way=out`). What differs between them is in `src/lines.js` and `src/notes.js`.
 
-- **Views**: a film that cuts from one picture to the next (1, how it starts), Santa's window seat (2), driver's cab (3), outside (4). Drag to look around, wheel or pinch to come closer.
+- **Views**: Santa's window seat (1, how it starts), driver's cab (2), outside (3), a film that cuts from one picture to the next (4). Drag to look around, wheel or pinch to come closer.
 - **Time of day**: morning, noon, golden hour, night (T). **Speed**: ×1, ×3, ×8 (F). On a keyboard also **sound** M and **hide everything** H.
 
 The train leaves four seconds after boarding.
