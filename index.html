@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Genève – Lausanne</title>
+<meta name="description" content="Ride the RegioExpress along Lake Geneva in your browser: 60 km of real track, real houses and the real Alps.">
+<meta name="theme-color" content="#0f1d29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1d29'/%3E%3Cpath d='M4 21c6 0 7-9 13-9s6-4 11-5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='17' cy='12' r='4' fill='%23ffc93c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="View from the train"></canvas>
+<div id="ui" class="intro">
+  <section id="start">
+    <h1>Genève <span>–</span> Lausanne</h1>
+    <p class="lead">60 km of real track, real houses and the real Alps</p>
+    <div class="choose" id="start-views" role="group" aria-label="Where to sit"></div>
+    <button id="board" disabled>Getting the train ready…</button>
+    <p class="credits">© swisstopo · © OpenStreetMap contributors, Overture Maps Foundation · Contains modified Copernicus Sentinel data 2025 · Terrain: Mapzen/AWS terrain tiles</p>
+  </section>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

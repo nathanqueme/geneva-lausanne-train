@@ -18,7 +18,9 @@ def shp(f,filt,cols=[]):
             elif q.geom_type=='LineString': out.append((LineString(en(q.coords)),x))
     return out
 def setup():
-    global LAKE,VINE,OB,BR,RAIL,DX,GRD
+    global LAKE,VINE,OB,BR,RAIL,DX,PLAT,OUT_
+    OUT_={tuple(x) for x in json.load(open(G+'clash.json'))}
+    b=[g.buffer(4) for g,_ in shp('infrastructure',(pc.field('class')=='platform'))]; b=[g for g in b if g.geom_type=='Polygon']; PLAT=(b,STRtree(b)); global PC; PC=cKDTree(np.array([g.centroid.coords[0] for g in b]))
     w=shp('water',(pc.field('class')=='lake')); LAKE=max((g for g,_ in w if g.geom_type=='Polygon'),key=lambda g:g.area)
     VINE=[g.buffer(0) for g,_ in shp('land_use',(pc.field('class')=='vineyard')) if g.geom_type=='Polygon']; VINE=(VINE,STRtree(VINE))
     b=[g for g,_ in shp('building',None) if g.geom_type=='Polygon']; OB=(b,STRtree(b))
@@ -31,6 +33,8 @@ def setup():
         if not len(fc): continue
         o=np.argsort(bi,kind='stable'); fc,bi=fc[o],bi[o]; st=np.flatnonzero(np.r_[True,np.diff(bi)>0,True])
         for i,j in zip(st,st[1:]):
+            
+            if (f[:-4],int(bi[i])) in OUT_: continue
             p=v[fc[i:j]]; c=p.reshape(-1,3).mean(0); DX.setdefault(f'{int(c[0]//1000)}-{int(c[1]//1000)}',[]).append((p,ly[bi[i]]))
 def near(tr,b): return [tr[0][i] for i in tr[1].query(b)]
 def grid(d,t,n):
@@ -69,6 +73,12 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
     n=0
     for tri,ly in DX.get(t,[]):
         c=tri.reshape(-1,3); m=c.mean(0)
+        # Station roofs: the stations have their own, see src/way/stations.js
+        if PC.query(m[:2])[0]<160:
+            q=c[:,:2]; f=box(*q.min(0),*q.max(0)); on=near(PLAT,f)+[b.buffer(2.2) for b in near(RAIL,f)]
+            if on:
+                a=np.abs(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])[:,2]); k=a>.3; g=unary_union([Polygon(z).buffer(.01) for z in tri[k][...,:2]]) if k.any() else None
+                if g is not None and g.area>0 and g.intersection(unary_union(on)).area>.45*g.area: continue
         if not full and (np.ptp(c[:,2])<4.5 or len(tri)>400): continue
         add(tri,g_at(m[0],m[1]),int(abs(m[0]*7.3+m[1]*3.1))%256); n+=1
         q=tri[np.abs(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])[:,2])>.5][...,:2]
@@ -80,6 +90,9 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
         for g in near(OB,box(x0,y0,x0+1000,y0+1000)):
             c=g.centroid
             if not(x0<=c.x<x0+1000 and y0<=c.y<y0+1000) or g.area<25: continue
+            if PC.query([c.x,c.y])[0]<160 or g.area>800:
+                on=near(PLAT,g)+[b.buffer(2.2) for b in near(RAIL,g)]
+                if on and g.buffer(0).intersection(unary_union(on)).area>(.2 if PC.query([c.x,c.y])[0]<160 else .5)*g.area: continue
             k=rasterize([(g,1)],(1000,1000),transform=tf,dtype='u1')if g.area>2000 else None
             if k is None:
                 a,b,e,f=[int(v) for v in g.bounds]; a-=x0;b-=y0;e-=x0-1;f-=y0-1; r0,r1=max(0,1000-f-1),min(1000,1000-b+1); c0,c1=max(0,a),min(1000,e+1)
@@ -111,7 +124,7 @@ def trees(t,x0,y0,h0,dtm3,cv,dist):
     no=np.zeros((n,n),bool)
     if full: no|=binary_dilation(cv>0,iterations=2)
     else: no|=rasterize([(b,1) for b in near(OB,bb)] or [(box(0,0,1,1),1)],(n,n),transform=tf,dtype='u1',all_touched=True)>0
-    s=[(b.buffer(9),1) for b in near(BR,bb)]+[(b.buffer(4.5),1) for b in near(RAIL,bb)]
+    s=[(b.buffer(9),1) for b in near(BR,bb)]+[(b.buffer(4.5),1) for b in near(RAIL,bb)]+[(b,1) for b in near(PLAT,bb)]
     if s: no|=rasterize(s,(n,n),transform=tf,dtype='u1')>0
     h=np.where(no|(h>45),0,h); hs=gaussian_filter(h,.8) if full else h
     big=maximum_filter(hs,9 if full else 5); mid=maximum_filter(hs,5 if full else 3)
@@ -184,7 +197,7 @@ def tile(t):
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True); setup(); ts=[t for t in sorted(D,key=D.get)]
     if len(sys.argv)>1: ts=sys.argv[1].split(',')
-    with Pool(4) as p: r=list(p.imap_unordered(tile,ts,chunksize=2))
+    with Pool(3) as p: r=list(p.imap_unordered(tile,ts,chunksize=2))
     if len(ts)<30: [print(x) for x in r]
     print('tiles',len(r),'MB',sum(x[-1] for x in r)/1e6,'tris',sum(x[3] for x in r)/1e6,'trees',sum(x[4] for x in r)/1e6,'vines',sum(x[5] for x in r))
     json.dump({x[0]:[round(x[1]),round(x[2],2)] for x in r},open(G+'done.json','w'))

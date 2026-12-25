@@ -28,7 +28,7 @@ On Vercel: import the repository and keep the settings it proposes (Vite).
 Three.js draws it; there are no 3D models or image files besides the map data: train, stations, people, trees and sounds are made by the code in `src/`. Window layouts, wall colours and the people are invented; positions, sizes, roof shapes and roof colours are real.
 
 `tools/` holds the Python scripts that made `public/data`. They expect the raw downloads in the folder `raw/`.
-Order: `fetch.py`, `stac.py`, `track.py`, `dl.py`, `dl2.py`, `dxf.py`, `rail.py`, `sen.py`, `far.py`, then `tiles.py`, `way.py`, `horizon.py`, `photo.py`, `strip.py get|cut|heights`.
+Order: `fetch.py`, `stac.py`, `track.py`, `dl.py`, `dl2.py`, `dxf.py`, `rail.py`, `sen.py`, `far.py`, `clash.py`, then `tiles.py`, `way.py`, `horizon.py`, `photo.py`, `strip.py get|cut|heights`.
 
 ## Credits
 
