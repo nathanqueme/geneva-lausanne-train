@@ -1,4 +1,4 @@
-// Who is out there: elves, reindeer, children and a yeti, on the platforms and in the snow beside the track, and a sleigh over the water.
+// Who is out there: elves, reindeer, children and a yeti, on the platforms and in the fields beside the track, and a sleigh over the water.
 import * as THREE from "three";
 import { Heap, SCENE } from "./kit.js";
 import { U, aim, rnd, clamp, smooth } from "../core.js";
@@ -6,10 +6,10 @@ import { section } from "../way/stations.js";
 import { L } from "../lines.js";
 
 const STEP = 420, FAR = 300, TOP = 0.55, PITCH = 25;
-const FIELD = ["snowman", "signal", "herd", "fire", "tree", "pulled", "snowman", "stall", "herd", "signal"], GOES = { herd: 5.5, pulled: 4.5 }, WIDE = { snowman: 4, signal: 2, herd: 4, fire: 5, tree: 4, pulled: 3, stall: 4 };
+const FIELD = ["fire", "signal", "herd", "stall", "tree", "herd", "fire", "stall", "herd", "signal"], GOES = { herd: 5.5 }, WIDE = { signal: 2, herd: 4, fire: 5, tree: 4, stall: 4 };
 
 const _s = new THREE.Vector3();
-// What a camp fire throws on the snow at night.
+// What a camp fire throws on the grass at night.
 function fireLight() {
   const g = new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: "varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float uNight, uTime; varying vec2 vU; void main(){ float r = dot(vU, vU), k = max(0.0, exp(-r * 5.0) - 0.0067) * uNight * (0.85 + 0.10 * sin(uTime * 9.0) + 0.06 * sin(uTime * 14.7)); gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * k * 0.9, 1.0); }" }), o = new THREE.Mesh(g, m); o.renderOrder = 8; o.visible = false; return o;

@@ -11,7 +11,6 @@ import { makeSound } from "./sound.js";
 import { L } from "./lines.js";
 import { openKit, OURS } from "./santa/kit.js";
 import { Scenes } from "./santa/scenes.js";
-import { makeSnow } from "./santa/snow.js";
 import { Film } from "./film.js";
 
 const ask = new URLSearchParams(location.search), touch = matchMedia("(pointer: coarse)").matches, low = ask.has("low") || (touch && !ask.has("high")), auto = !ask.has("steps"), board = document.getElementById("board");
@@ -22,11 +21,11 @@ let ratio = Math.min(devicePixelRatio, 2);
 const fit = () => { r.setPixelRatio(ratio); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener("resize", fit); fit();
 
 const label = board?.innerHTML; if (board) { board.disabled = true; board.textContent = "Laying the track…"; }
-const [line, kit] = await Promise.all([Line.load(), openKit()]), world = new World(r, outside, line, low); world.strip.density = 0; await world.load(); /* no grass stands out of the snow */ if (board) board.textContent = "Coupling the cars…";
+const [line, kit] = await Promise.all([Line.load(), openKit()]), world = new World(r, outside, line, low); await world.load(); if (board) board.textContent = "Coupling the cars…";
 const ride = new Ride(line), [train, way] = await Promise.all([makeTrain({ line, outside, inside, kit, low }), makeWay({ line, outside, ground: (x, z) => world.height(x, z), low })]); ride.trainLength = train.length; way.sink?.(world.strip.h);
 const VIEWS = ["film", "seat", "cab", "chase"]; let view = VIEWS.includes(ask.get("view")) ? ask.get("view") : "film", time = ask.get("time") ?? "sunset", now = 0; sky.set(time, true);
 if (ask.has("s")) { ride.s = +ask.get("s"); }
-const scenes = new Scenes({ kit, line, outside, world, way, ride, low }), snow = makeSnow(outside, low), film = new Film({ line, world, train, scenes, ride });
+const scenes = new Scenes({ kit, line, outside, world, way, ride, low }), film = new Film({ line, world, train, scenes, ride });
 // Behind the title the film already runs: the train stands at the first station, so whoever boards leaves at once.
 let title = !ask.has("s");
 const sound = makeSound(kit), ui = makeUI({ line, ride, sound, view, time, onView: (v) => { view = v; look.yaw = look.pitch = 0; look.far = 1; cut = 1; }, onTime: (t) => { time = t; sky.set(t); }, onStart: () => { if (!title) return; title = false; cut = 1; film.begin(); } });
@@ -73,14 +72,14 @@ function step(dt) {
   // The camera of the film rides in the train, so the train goes first; what is in the room depends on the camera, so that comes last.
   train.update(at, v, dt, { doors: ride.doors, side: ride.side, cabin: room(), night, next: stop?.name ?? "", time: clock, clock: now }); const was = room(); aimCamera(dt, at, shown); cam.getWorldDirection(dir); cam.updateMatrixWorld();
   if (room() !== was || shown === "seat" || film.own) train.update(at, v, 0, { doors: ride.doors, side: ride.side, cabin: room(), own: shown === "seat" || film.own, night, next: stop?.name ?? "", time: clock, clock: now });
-  kit.ride({ clock: now, v, pull: clamp(ride.accel / 0.9), gone: at, hour: ride.clock / 3600, night, under: 0, whistle: 0, hello: v < 8 }); train.furnish(cam); scenes.update(dt, cam, at, v); snow.update(cam, innerHeight * ratio);
+  kit.ride({ clock: now, v, pull: clamp(ride.accel / 0.9), gone: at, hour: ride.clock / 3600, night, under: 0, whistle: 0, hello: v < 8 }); train.furnish(cam); scenes.update(dt, cam, at, v);
   world.update(cam.position, dir, at, outdoorsy() ? { a: cam.position, b: to } : null); way.update(cam.position, at, v, dt, { night, clock: ride.clock }); sky.update(dt, a.copy(cam.position).addScaledVector(b.copy(dir).setY(0).normalize(), low ? 45 : 95), low ? 85 : 150);
   ui.update(dt, { s: ride.s, view }); sound.update(ride, dt, outdoorsy() ? "chase" : shown === "cab" || film.cabin === "crew" ? "cab" : "seat", scenes.sleigh?.d ?? 1e9);
 }
 // On a machine that is too slow there is less to see, but what is there stays sharp.
 const LESS = [
-  () => { world.nearTrees(low ? 55 : 95); }, () => { world.reach *= 0.75; sky.shadows(low ? 1024 : 2048); }, () => { world.nearTrees(45); }, () => { ratio = Math.min(ratio, 1.7); fit(); },
-  () => { world.reach = Math.max(2000, world.reach * 0.7); sky.shadows(1024); }, () => { world.nearTrees(35); }, () => { ratio = Math.min(ratio, low ? 1.5 : 1.25); fit(); }];
+  () => { world.strip.density = 0.5; world.nearTrees(low ? 55 : 95); }, () => { world.reach *= 0.75; sky.shadows(low ? 1024 : 2048); }, () => { world.strip.density = 0.2; world.nearTrees(45); }, () => { ratio = Math.min(ratio, 1.7); fit(); },
+  () => { world.reach = Math.max(2000, world.reach * 0.7); sky.shadows(1024); }, () => { world.strip.density = 0; world.nearTrees(35); }, () => { ratio = Math.min(ratio, low ? 1.5 : 1.25); fit(); }];
 const ENOUGH = low ? 1 / 27 : 1 / 42; // phones hold back to 30 pictures a second when they save power: that is not slowness
 let last = performance.now(), level = 0, before = 0, idle = 0, times = [];
 function pace(d) {

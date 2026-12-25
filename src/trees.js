@@ -54,7 +54,7 @@ export class Trees {
   makeClose() {
     const m = new THREE.MeshStandardMaterial({ map: this.leaf, roughness: 0.82, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
     return outdoors(m, (s) => { this.sway(s); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf; varying vec4 vHue;" + TINT)
-      .replace("#include <map_fragment>", `if (vLeaf < 0.0) diffuseColor = vec4(0.105, 0.082, 0.06, 1.0); else { vec4 t = texture2D(map, vMapUv); vec3 fn = normalize(cross(dFdx(vWay), dFdy(vWay))); float flat_ = abs(dot(fn, normalize(vWay))); diffuseColor = vec4(mix(t.rgb * leafHue(vHue.rgb, vHue.a) * vLeaf * vec3(0.74, 0.56, 0.62), vec3(0.80, 0.83, 0.90) * mix(0.75, 1.0, vLeaf), 0.12 + 0.66 * smoothstep(0.35, 0.85, abs(fn.y))), t.a * 1.25 * smoothstep(0.10, 0.36, flat_)); }`)
+      .replace("#include <map_fragment>", `if (vLeaf < 0.0) diffuseColor = vec4(0.105, 0.082, 0.06, 1.0); else { vec4 t = texture2D(map, vMapUv); vec3 fn = normalize(cross(dFdx(vWay), dFdy(vWay))); float flat_ = abs(dot(fn, normalize(vWay))); diffuseColor = vec4(t.rgb * leafHue(vHue.rgb, vHue.a) * vLeaf, t.a * 1.25 * smoothstep(0.10, 0.36, flat_)); }`)
       .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;")
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n if (vLeaf > 0.0) { reflectedLight.directDiffuse += uSunHue * 0.35 * uPowerT * pow(max(dot(normalize(vWay), uSun), 0.0), 3.0) * diffuseColor.rgb; }")
       .replace("varying float vLeaf;", "varying float vLeaf; const float uPowerT = 1.2;"); }, "tree");
@@ -78,7 +78,7 @@ export class Trees {
           float kind = floor(aSize.y), flip = fract(aSize.y) > 0.25 ? 1.0 : -1.0; vU = vec2((clamp(uv.x, 0.02, 0.98) + kind) / ${KINDS}.0, uv.y); vHue = aHue; vec3 up = normalize(vec3(0.0, 1.0, 0.0) * (1.0 - tilt) - f * tilt);
           vSide = sd * flip; vBack = f; vRise = up; vec3 transformed = aAt.xyz + sd * position.x * flip * aSize.x + up * position.y * mix(aAt.w, min(aAt.w, aSize.x * 2.0), tilt) + vec3(0.0, tilt * aAt.w * 0.5, 0.0); if (d < uNear) transformed = vec3(0.0, -1e5, 0.0);`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tCol, tNor; varying vec2 vU; varying vec4 vHue; varying vec3 vSide; varying vec3 vBack; varying vec3 vRise;" + TINT)
-        .replace("#include <map_fragment>", "vec4 t = texture2D(tCol, vU); float cv = smoothstep(0.34, 0.34 + max(fwidth(t.a), 0.02), t.a); if (cv <= 0.0) discard; t.rgb /= t.a; diffuseColor = vec4(t.rgb * t.rgb * leafHue(vHue.rgb, vHue.a), cv); { vec4 sq = texture2D(tNor, vU); float su = sq.y / max(sq.a, 0.05) * 2.0 - 1.0; diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.74, 0.56, 0.62), vec3(0.80, 0.83, 0.90), 0.16 + 0.66 * smoothstep(0.05, 0.75, su)); }")
+        .replace("#include <map_fragment>", "vec4 t = texture2D(tCol, vU); float cv = smoothstep(0.34, 0.34 + max(fwidth(t.a), 0.02), t.a); if (cv <= 0.0) discard; t.rgb /= t.a; diffuseColor = vec4(t.rgb * t.rgb * leafHue(vHue.rgb, vHue.a), cv);")
         .replace("#include <normal_fragment_begin>", "vec4 tq = texture2D(tNor, vU); vec3 tn = tq.xyz / max(tq.a, 0.05) * 2.0 - 1.0; vec3 normal = normalize(mat3(viewMatrix) * (vSide * tn.x + vec3(0, 1, 0) * tn.y + vBack * abs(tn.z))); vec3 nonPerturbedNormal = normal;");
     }, "far");
   }

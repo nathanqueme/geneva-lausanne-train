@@ -9,7 +9,7 @@
 import { L as WHERE } from "./lines.js";
 
 const VIEWS = [["film", "Cinematic"], ["seat", "Window seat"], ["cab", "Driver’s cab"], ["chase", "Outside"]];
-const TIMES = [["morning", "Morning", 8], ["noon", "Noon", 12], ["sunset", "Golden hour", 16.6], ["night", "Night", 19]];
+const TIMES = [["morning", "Morning", 8], ["noon", "Noon", 12], ["sunset", "Golden hour", 20], ["night", "Night", 22]];
 const P = {
   seat: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 15l5-5 4 4 3-3 4 4",
   cab: "M7 3h10a3 3 0 0 1 3 3l1 10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3L4 6a3 3 0 0 1 3-3zM5 11h14l-.6-5H5.6zM7 15h1.5M15.500 15H17M8 19l-2 3M16 19l2 3",

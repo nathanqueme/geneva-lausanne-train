@@ -40,7 +40,7 @@ vec3 surf() {
   else if (mat == 35) { sRough = 0.16; c *= 0.94 + 0.12 * texture2D(tNoise, q * 0.4).r; }
   else if (mat == 36) { sGlow = c * (0.16 + 2.4 * dusk); c = mix(c * 0.62, c * 0.2, dusk); sRough = 0.15; }
   else if (mat == 38 || mat == 39) { float a = texture2D(tNoise, vL.xz * 0.9 + vL.y * 0.53).r, d = texture2D(tNoise, vL.xy * 2.3 + vL.z * 1.7).g; c *= 0.58 + 0.62 * a + 0.30 * d; sBump = (vec3(a, d, a) - 0.5) * 0.9; sRough = 0.9; }
-  else if (mat == 40) { float b = texture2D(tNoise, vec2(vL.x + vL.z, vL.y * 2.6) * 1.4).r, a = texture2D(tNoise, vL.xz * 0.9).g; c *= 0.62 + 0.45 * a + 0.42 * b; c = mix(c, vec3(0.86, 0.89, 0.96), smoothstep(0.45, 0.65, vCN.y)); sRough = 0.88; }
+  else if (mat == 40) { float b = texture2D(tNoise, vec2(vL.x + vL.z, vL.y * 2.6) * 1.4).r, a = texture2D(tNoise, vL.xz * 0.9).g; c *= 0.62 + 0.45 * a + 0.42 * b; sRough = 0.88; }
   else if (mat == 42) {
     vec2 h = face(vHalf.xyz, vLN), e = h - abs(q); float edge = min(e.x, e.y), near = smoothstep(4.0, 1.2, far); c *= 0.84 + 0.26 * texture2D(tNoise, q * 1.3).r; c *= 1.0 + 0.16 * near * sin(q.x * 420.0) * sin(q.y * 420.0);
     if (min(h.x, h.y) > 0.25) c = mix(c, vec3(0.80, 0.56, 0.25), 0.65 * clamp(smoothstep(0.012, 0.004, abs(edge - 0.075)) + smoothstep(0.022, 0.012, abs(edge - 0.12)), 0.0, 1.0)); sSheen = 0.5; sRough = 0.95;
@@ -53,7 +53,7 @@ vec3 surf() {
   else if (mat == 6) { vec2 b = q / vec2(0.30, 0.105); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 f = fract(b); float m = min(smoothstep(0.0, 0.06, f.x) * smoothstep(1.0, 0.94, f.x), smoothstep(0.0, 0.13, f.y) * smoothstep(1.0, 0.87, f.y)); c = mix(vec3(0.42, 0.36, 0.31), c * (0.62 + 0.80 * hash(floor(b))), m); sRough = 0.85; }
   else if (mat == 8) { c *= 0.86 + 0.28 * texture2D(tNoise, vL.xy * 2.3 + vL.z * 1.7).g; sSheen = 0.55; sRough = 0.95; }
   else if (mat == 9) { float b = min(vHalf.x, vHalf.z) * 0.17; vec2 a = abs(vL.xz); if (min(a.x, a.y) < b && (abs(vLN.y) > 0.5 || (abs(vLN.x) > 0.5 ? a.y : a.x) < b)) { c = vec3(1.0, 0.63, 0.17); sRough = 0.3; sMetal = 0.6; } else sRough = 0.45; }
-  else if (mat == 11) { float a = texture2D(tNoise, vL.xz * 1.5 + vL.y * 2.0).g, t = texture2D(tNoise, vL.xz * 0.6 + vL.y * 0.13).r; c *= 0.55 + 0.95 * a; c = mix(c, vec3(0.86, 0.89, 0.97), smoothstep(0.62, 0.86, t * 0.62 + 0.62 * vCN.y) * 0.9); sRough = 0.92; }
+  else if (mat == 11) { float a = texture2D(tNoise, vL.xz * 1.5 + vL.y * 2.0).g; c *= 0.55 + 0.95 * a; sRough = 0.92; }
   else if (mat == 22) { float a = texture2D(tNoise, vL.xy * vec2(2.6, 0.16)).r; c *= 0.55 + 0.9 * a; sRough = 0.85; }
   else if (mat == 7 || mat == 10 || mat == 26) sRough = 0.12;
   return c;
