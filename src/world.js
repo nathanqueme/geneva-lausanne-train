@@ -51,7 +51,7 @@ export class World {
   makeLake(b) {
     const [n, m] = new Uint32Array(b, 0, 2), k = L.rivers ? 3 : 2, p = new Float32Array(b, 8, n * k), P = L.rivers ? p : new Float32Array(n * 3); if (!L.rivers) for (let i = 0; i < n; i++) { P[i * 3] = p[i * 2]; P[i * 3 + 2] = p[i * 2 + 1]; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 4 * k, m), 1)); 
-    this.rt = new THREE.WebGLRenderTarget(this.low ? 1024 : 2048, this.low ? 512 : 1024, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.mirrorScene = new THREE.Scene();
+    this.rt = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.mirrorScene = new THREE.Scene();
     const q = this.lake = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...S, tRef: { value: this.rt.texture }, uVP: { value: new THREE.Matrix4() }, uShut: { value: 1 } },
       vertexShader: "varying vec3 vP; uniform mat4 uVP; varying vec4 vR; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vR = uVP * vec4(vP, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }",
       fragmentShader: `${AIR}\n${SKY}
@@ -141,7 +141,7 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
   update(eye, dir, s, gap = null) {
     this.trees.gap = gap;
     this.s = s; this.strip.update(s);
-    const want = [], R = this.reach; for (const q of this.names) { const dx = q.x - eye.x, dz = q.z - eye.z, d = Math.hypot(dx, dz), o = this.tiles.get(q.t); if (o) { if (d > R + 1400 && o.G) { this.close(o); this.tiles.delete(q.t); } else if (o.G) { const l = d < 1500 ? 0 : d < 3200 ? 1 : 2; if (o.lod !== l) { o.lod = l; o.gm.geometry.setIndex(this.grids[o.step].lod[l]); } if (o.vines) o.vines.visible = d < 2300; if (o.houses) o.houses.castShadow = d < 900; } } else if (d < R) want.push([d - (dx * dir.x + dz * dir.z) * 0.45, q]); }
+    const want = [], R = this.reach; for (const q of this.names) { const dx = q.x - eye.x, dz = q.z - eye.z, d = Math.hypot(dx, dz), o = this.tiles.get(q.t); if (o) { if (d > R + 900 && o.G) { this.close(o); this.tiles.delete(q.t); } else if (o.G) { const l = d < (this.low ? 680 : 1000) ? 0 : d < (this.low ? 1500 : 2200) ? 1 : 2; if (o.lod !== l) { o.lod = l; o.gm.geometry.setIndex(this.grids[o.step].lod[l]); } if (o.vines) o.vines.visible = d < 2300; if (o.houses) o.houses.castShadow = Math.abs(dx) < 720 && Math.abs(dz) < 720; } } else if (d < R) want.push([d - (dx * dir.x + dz * dir.z) * 0.45, q]); }
     want.sort((a, b) => a[0] - b[0]); this.want = want; this.pump(); const near = []; for (const o of this.tiles.values()) if (o.trees) near.push(o.trees); this.trees.update(eye, near); this.lake.material.uniforms.uShut.value = 1;
   }
 }

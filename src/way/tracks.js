@@ -135,14 +135,15 @@ export function sleeperGeometry(fine) {
   b.paint("#3f3d3a", 0.6, 0.5); if (fine) for (const x of [-0.7525, 0.7525]) for (const k of [-1, 1]) { const u = x + k * 0.105, h = 0.0375, y = -0.13, o = -0.165, d = 0.06; b.quad([u - h, y, -d], [u - h, y, d], [u + h, y, d], [u + h, y, -d]); b.quad([u - h, o, -d], [u - h, y, -d], [u + h, y, -d], [u + h, o, -d]); b.quad([u - h, o, d], [u + h, o, d], [u + h, y, d], [u - h, y, d]); }
   return b.geometry();
 }
-export function placeSleepers(part, O, out) {
+// put(x, z): the list for the sleepers around that place.
+export function placeSleepers(part, O, put) {
   const [t] = part, m = _m, R = finer(part, 3, O), low = (t.id % 9) * 0.003; if (R.length < 2) return; let k = Math.ceil(R[0][5] / 0.6 - 0.5);
   for (let i = 0; i + 1 < R.length; i++) {
     const p = R[i], q = R[i + 1], len = q[5] - p[5];
     for (; (k + 0.5) * 0.6 < q[5]; k++) {
       const u = ((k + 0.5) * 0.6 - p[5]) / len; if (u < 0) continue; const x = mix(p[7], q[7], u); if (!t.own && Math.abs(x) < 1.5) continue;
       const a = mix(p[3], q[3], u), c = mix(p[4], q[4], u), sl = (q[1] - p[1]) / len, y = mix(p[1], q[1], u) - low - rnd(k, t.id) * 0.004;
-      out.push(a, 0, c, 0, 0, 1, 0, 0, -c, sl, a, 0, mix(p[0], q[0], u), y, mix(p[2], q[2], u), 1);
+      put(mix(p[0], q[0], u), mix(p[2], q[2], u)).push(a, 0, c, 0, 0, 1, 0, 0, -c, sl, a, 0, mix(p[0], q[0], u), y, mix(p[2], q[2], u), 1);
     }
   }
 }

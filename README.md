@@ -18,6 +18,10 @@ Before that the title shows a bar while everything round the station is fetched,
 
 `src/santa/kit.wasm` holds the two carriages, everybody in them, the scenes outside and the sheet music of the band. It is written in Blood, in the folder `v4/kit` of the repository `bloody-santa`; there `blood build v4/kit --emit cdylib --target wasm32-unknown-unknown -o build/kit.wasm` makes it. `kit.js` and `skin.js` draw what it says, `cabin.js` is the inside of the train, `scenes.js` decides who stands where, `band.js` plays the music. The camera of the film is `src/film.js`.
 
+## Speed
+
+The game is made for an iPad. At the end of loading it measures how fast the device draws and picks one of eight levels (`LEVELS` in `src/main.js`: sharpness, shadows, reach, grass, trees); during the ride it goes lower if it still gets slow. `?fps` shows the speed and the level, `?level=0` to `?level=7` fixes one.
+
 ## Sound
 
 `src/sound.js` makes everything with WebAudio, and uses a recording from `src/sounds` instead wherever there is one. `node tools/sounds.mjs` orders the missing ones from ElevenLabs (train, doors, platform, bells, and a voice for every stop); it reads the key from `ELEVENLABS_API_KEY`. `--list` shows what it would order. Never put the key into this repository.

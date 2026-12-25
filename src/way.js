@@ -10,6 +10,7 @@ import { Meeting } from "./way/meet.js";
 import { L as WHERE } from "./lines.js";
 
 export async function makeWay({ line, outside, ground, low = false }) {
+  const PATCH = 60; // sleepers are drawn in patches of so many metres: with their bolts close by, plain further on, not at all far away
   const AHEAD = low ? 8 : 11, BEHIND = low ? 3 : 4, NEAR = low ? 230 : 300;
   const [railsBin, platBin, roadBin] = await Promise.all(["rails.bin", "platforms.bin", "roads.bin"].map(grab));
   const near = new Near(line), tracks = new Tracks(line, near, railsBin), stations = new Stations(line, tracks, readPlatforms(near, platBin)), roads = new Roads(line, near, tracks, roadBin), beside = new Beside(line, tracks, stations);
@@ -32,14 +33,14 @@ export async function makeWay({ line, outside, ground, low = false }) {
     if (halo.length) { const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(halo.flatMap((h) => h.slice(0, 3)), 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(halo.flatMap((h) => h.slice(3)), 3)); const m = new THREE.Points(q, M.halo); m.position.copy(O); m.renderOrder = 4; m.visible = uNight.on; P.halo = m; add(m); }
   }
   function* close(c, P) {
-    const a = c * PART, b = Math.min(line.length, a + PART), O = P.O, solid = new Build(false, 8192), G = P.near = new THREE.Group(), S = [[], []]; let n = 0; G.visible = false; P.far.add(G);
-    for (const p of tracks.parts[c]) { if (Math.min(Math.abs(p[0].x[p[1]]), Math.abs(p[0].x[p[2]])) > 55) continue; buildRails(solid, p, O); const x = Math.abs(p[0].x[p[1]]); if (x < 34) placeSleepers(p, O, S[x < 11 ? 0 : 1]); if (++n % 2 === 0) yield; }
-    for (const i of [0, 1]) if (S[i].length) { const k = S[i].length / 16, m = new THREE.InstancedMesh(sleeper[i], M.sleeper, k); m.instanceMatrix.array.set(S[i]); m.position.copy(O); m.receiveShadow = true; m.computeBoundingSphere(); G.add(m); } yield;
+    const a = c * PART, b = Math.min(line.length, a + PART), O = P.O, solid = new Build(false, 8192), G = P.near = new THREE.Group(), S = [{}, {}], put = (l) => (x, z) => l[Math.floor(x / PATCH) + "/" + Math.floor(z / PATCH)] ??= []; let n = 0; P.beds = []; G.visible = false; P.far.add(G);
+    for (const p of tracks.parts[c]) { if (Math.min(Math.abs(p[0].x[p[1]]), Math.abs(p[0].x[p[2]])) > 55) continue; buildRails(solid, p, O); const x = Math.abs(p[0].x[p[1]]); if (x < 34) placeSleepers(p, O, put(S[x < 11 ? 0 : 1])); if (++n % 2 === 0) yield; }
+    for (const i of [0, 1]) for (const l of Object.values(S[i])) { const m = new THREE.InstancedMesh(sleeper[1], M.sleeper, l.length / 16); m.instanceMatrix.array.set(l); m.position.copy(O); m.receiveShadow = true; m.computeBoundingSphere(); G.add(m); P.beds.push({ m, fine: !i, at: m.boundingSphere.center.clone().add(O), r: m.boundingSphere.radius }); } yield;
     for (const st of stations.between(a, b)) { const plates = new Plates(); yield* buildSmall(st, a, b, { solid, plates }, line, O); const m = plates.mesh(board(st), O); if (m) G.add(m); }
     yield; const m = solid.mesh(M.paint, O); if (m) G.add(m); G.visible = true;
   }
   const free = (c) => { const P = parts.get(c); root.remove(P.far); P.far.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !sleeper.includes(o.geometry)) o.geometry.dispose(); }); parts.delete(c); };
-  const bare = (P) => { P.near.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !sleeper.includes(o.geometry)) o.geometry.dispose(); }); P.far.remove(P.near); P.near = P.nearJob = null; P.nearDone = false; };
+  const bare = (P) => { P.near.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !sleeper.includes(o.geometry)) o.geometry.dispose(); }); P.far.remove(P.near); P.near = P.nearJob = P.beds = null; P.nearDone = false; };
 
   let first = true;
   function build(s, ms) {
@@ -65,6 +66,7 @@ export async function makeWay({ line, outside, ground, low = false }) {
       // After a jump more time may be taken, so that nothing is missing for long.
       const jump = first || Math.abs(s - was) > 900; build(s, jump ? 60 : 3.5); first = false; was = s;
       if (night > 0.04 !== uNight.on) { uNight.on = night > 0.04; for (const P of parts.values()) if (P.halo) P.halo.visible = uNight.on; }
+      for (const P of parts.values()) if (P.beds) for (const { m, fine, at, r } of P.beds) { const d = at.distanceTo(eye) - r; m.geometry = sleeper[fine && d < 22 ? 0 : 1]; m.visible = d < 380; }
       traffic.update(eye, s, dt); if (WHERE.meet) meeting.update(eye, s, v, dt);
     },
   };
