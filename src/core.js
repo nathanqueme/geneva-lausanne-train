@@ -1,8 +1,10 @@
 // What every part of the ride shares: data, the line, the light and the air.
 import * as THREE from "three";
 
-export const DATA = import.meta.env.BASE_URL + "data/";
-// Metres. x is east, y is up (above the sea), z is SOUTH. The origin is LV95 2516000 / 1146000, near Rolle.
+import { LINE, L } from "./lines.js";
+
+export const DATA = import.meta.env.BASE_URL + `data/${LINE}/`;
+// Metres. x is east, y is up (above the sea), z is SOUTH. The origin is given in lines.js.
 export async function grab(name) {
   const r = await fetch(DATA + name);
   if (!r.ok) throw new Error(name + " " + r.status);
@@ -15,10 +17,12 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a,
 export const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 export const rnd = (i, k = 0) => { let h = Math.imul(i | 0, 374761393) + Math.imul(k | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-// The track we ride on: a point every 5 m from Genève to Lausanne; y is the top of the rails.
+// The track we ride on: a point every 5 m ; y is the top of the rails.
 export class Line {
   constructor(xyz, info) { this.p = xyz; this.n = xyz.length / 3; this.ds = info.length / (this.n - 1); this.length = info.length; this.stations = info.stations; }
-  static async load() { const [b, j] = await Promise.all([grab("line.bin"), fetch(DATA + "line.json").then((r) => r.json())]); return new Line(new Float32Array(b), j); }
+  static async load() { const [b, j] = await Promise.all([grab("line.bin"), fetch(DATA + "line.json").then((r) => r.json())]); const p = new Float32Array(b), line = new Line(p, j); L.measure(line.length); if (!L.back) return line;
+    const q = new Float32Array(p.length), n = line.n; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 3 + k] = p[(n - 1 - i) * 3 + k];
+    const turned = new Line(q, { length: j.length, stations: j.stations.map((st) => ({ ...st, at: j.length - st.at })).reverse() }); turned.out = line; return turned; } // `out`: as it is in the files
   // Position after s metres, smooth from point to point.
   pos(s, out = new THREE.Vector3()) {
     const { p, n } = this, u = clamp(s / this.ds, 0, n - 1.0001), i = Math.floor(u), t = u - i, a = Math.max(0, i - 1) * 3, b = i * 3, c = b + 3, d = Math.min(n - 1, i + 2) * 3;
@@ -26,7 +30,7 @@ export class Line {
     return out.set(f(0), f(1), f(2));
   }
   dir(s, out = new THREE.Vector3()) { const a = this.pos(Math.max(0, s - 1.5), _a), b = this.pos(Math.min(this.length, s + 1.5), _b); return out.subVectors(b, a).normalize(); }
-  // A frame on the track: +z ahead, +y up, so +x is to the LEFT (the vineyards); the lake is on -x.
+  // A frame on the track: +z ahead, +y up, so +x is to the LEFT , -x to the right.
   frame(s, out = new THREE.Matrix4()) { return aim(this.pos(s, _c), this.dir(s, _d), out); }
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);

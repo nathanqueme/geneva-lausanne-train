@@ -1,13 +1,14 @@
-// The upper deck of a second-class car, built around our seat by the window on the lake side (-x). Heights from the floor of the deck.
+// A second-class car (the upper deck, where there are two), built around our seat by the window on the lake side (-x). Heights from the floor of the deck.
 import * as THREE from "three";
 import { clamp, mix, smooth } from "../core.js";
 import { Kit, place, box, rod, soft, limb, roundRect, plate, canvas, picture, saloonTrim } from "./paint.js";
 import { FLOOR, SALOON, xAt } from "./body.js";
 import { person } from "./people.js";
 import { makeGlass } from "./glass.js";
+import { L as WHERE } from "../lines.js";
 
 const MOD = 1.95, N = 8, SILL = .69, HEAD = 1.535, ROW = .62, IN = .62, OUT = 1.055;
-const wallX = (h) => h < .5 ? 1.305 : xAt(FLOOR + Math.max(h, .56)) - .088;
+const wallX = (h) => h < .5 ? 1.305 : WHERE.train.deck > 1 ? xAt(FLOOR + Math.max(h, .56)) - .088 : 1.308 - (Math.max(h, .6) - .6) * .0792;
 // What lies behind our seat is a mesh of its own, so it is skipped when we look ahead.
 const half = (m) => m < 3 ? 0 : 1;
 const mid = (m) => -SALOON + MOD * (m + .5);
@@ -105,9 +106,11 @@ const cover = () => picture(canvas(264, 392, (g, w, h) => {
   g.fillStyle = "#1f4e57"; g.fillRect(0, 0, w, h); const s = g.createLinearGradient(0, 0, 0, h * .62); s.addColorStop(0, "#f0c987"); s.addColorStop(1, "#e88f6a"); g.fillStyle = s; g.fillRect(18, 18, w - 36, h * .6);
   g.fillStyle = "#fff3d8"; g.beginPath(); g.arc(178, 92, 22, 0, 7); g.fill(); const hill = (y, c, a) => { g.fillStyle = c; g.beginPath(); g.moveTo(18, h * .6 + 18); for (let x = 18; x <= w - 18; x += 6) g.lineTo(x, y + a * (Math.sin(x * .031 + a) * .6 + Math.sin(x * .083 + y) * .4)); g.lineTo(w - 18, h * .6 + 18); g.fill(); };
   hill(150, "#8aa7a8", 26); hill(188, "#4d7c84", 16); g.fillStyle = "#2f6672"; g.fillRect(18, 214, w - 36, h * .6 + 18 - 214); g.fillStyle = "#fbf3e2"; g.beginPath(); g.moveTo(92, 226); g.lineTo(92, 180); g.lineTo(122, 222); g.closePath(); g.fill(); g.fillRect(80, 228, 46, 5);
-  g.textAlign = "center"; g.font = "bold 31px Georgia, serif"; g.fillText("Le tour du lac", w / 2, 306); g.font = "17px Georgia, serif"; g.fillText("récits de voyage", w / 2, 340);
+  g.textAlign = "center"; g.font = "bold 31px Georgia, serif"; g.fillText(WHERE.train.deck > 1 ? "Le tour du lac" : "Au fil du canal", w / 2, 306); g.font = "17px Georgia, serif"; g.fillText("récits de voyage", w / 2, 340);
 }));
 
+// On the way back the whole car is seen as in a mirror, so that our seat is again on the side with the view; only writing must not be turned.
+const SIDE = WHERE.side, mirror = new THREE.Matrix4().makeScale(-1, 1, 1), plain = (t) => { if (SIDE < 0) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; } return t; };
 export function makeSaloon(inside) {
   const at = new THREE.Group(); at.matrixAutoUpdate = false; at.visible = false; inside.add(at);
   const [all, ...K] = room(), FACING = [1, 0, 0, 1, 0, 0, 1, 0], pairs = [[], []], spot = (m, sg, row, place) => { const face = FACING[m] && row ? -1 : 1, z = FACING[m] ? mid(m) + (row ? ROW : -ROW) : mid(m) + (row ? .365 : -.61); return { x: sg * (place ? OUT - .20 : IN - .24), z, face }; };
@@ -137,14 +140,14 @@ export function makeSaloon(inside) {
   const SZ = mid(4) + .45; k.add(soft(.62, .30, .05, .014), { hex: 0x1b1e21, rough: .4, at: place(0, FLOOR + 1.755, SZ, .12) }).add(rod(.018, .10, 10), { hex: 0x9aa0a4, rough: .3, metal: .7, at: place(-.2, FLOOR + 1.93, SZ) }).add(rod(.018, .10, 10), { hex: 0x9aa0a4, rough: .3, metal: .7, at: place(.2, FLOOR + 1.93, SZ) });
   for (const q of [all, ...K]) mesh(q.build(), saloonTrim);
   const pair = seatPair(); for (const l of pairs) { const o = new THREE.InstancedMesh(pair, saloonTrim, l.length); l.forEach((m, i) => o.setMatrixAt(i, m)); o.castShadow = o.receiveShadow = true; at.add(o); }
-  const lid = new THREE.Mesh(new THREE.PlaneGeometry(.130, .193).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshStandardMaterial({ map: cover(), roughness: .45 })); lid.applyMatrix4(k.book); lid.receiveShadow = true; at.add(lid);
+  const lid = new THREE.Mesh(new THREE.PlaneGeometry(.130, .193).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshStandardMaterial({ map: plain(cover()), roughness: .45 })); lid.applyMatrix4(k.book); lid.receiveShadow = true; at.add(lid);
 
   // Next stop on the screen, both sides.
-  const cv = canvas(768, 360, () => {}), tex = picture(cv), scr = new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8 }); let shown = null;
+  const cv = canvas(768, 360, () => {}), tex = plain(picture(cv)), scr = new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8 }); let shown = null;
   for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(.585, .274), scr); o.applyMatrix4(place(0, FLOOR + 1.755, SZ, .12).multiply(place(0, 0, s * .0262, 0, s > 0 ? 0 : Math.PI))); at.add(o); }
   function write(next, time) {
     const g = cv.getContext("2d"), W = 768, H = 360; g.fillStyle = "#10233f"; g.fillRect(0, 0, W, H); g.fillStyle = "#f4f6f8"; g.fillRect(0, 0, W, 78); g.textBaseline = "middle";
-    g.fillStyle = "#c8101c"; g.beginPath(); g.roundRect(24, 16, 128, 46, 6); g.fill(); g.fillStyle = "#fff"; g.font = "bold 36px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.fillText("RE33", 88, 41); g.textAlign = "left"; g.fillStyle = "#14202c"; g.font = "bold 38px Arial, Helvetica, sans-serif"; g.fillText("Lausanne", 176, 41); g.textAlign = "right"; g.fillText(time, W - 26, 41);
+    g.fillStyle = "#c8101c"; g.beginPath(); g.roundRect(24, 16, 128, 46, 6); g.fill(); g.fillStyle = "#fff"; g.font = "bold 36px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.fillText(WHERE.train.name, 88, 41); g.textAlign = "left"; g.fillStyle = "#14202c"; g.font = "bold 38px Arial, Helvetica, sans-serif"; g.fillText(WHERE.train.dest, 176, 41); g.textAlign = "right"; g.fillText(time, W - 26, 41);
     g.textAlign = "left"; g.fillStyle = "#9fb6d2"; g.font = "32px Arial, Helvetica, sans-serif"; g.fillText("Prochain arrêt", 60, 132); g.fillStyle = "#fff"; let z = 76; do g.font = `bold ${z -= 2}px Arial, Helvetica, sans-serif`; while (g.measureText(next).width > W - 110 && z > 30); g.fillText(next, 58, 206);
     g.strokeStyle = "#5c7da6"; g.lineWidth = 7; g.beginPath(); g.moveTo(60, 300); g.lineTo(W - 60, 300); g.stroke(); for (let i = 0; i < 6; i++) { const x = 60 + i * (W - 120) / 5; g.fillStyle = i ? "#10233f" : "#c8101c"; g.strokeStyle = "#fff"; g.lineWidth = 5; g.beginPath(); g.arc(x, 300, i ? 11 : 15, 0, 7); g.fill(); g.stroke(); } tex.needsUpdate = true;
   }
@@ -153,11 +156,11 @@ export function makeSaloon(inside) {
   // Lamps: soft light from the ceiling, warmer and stronger against the dark outside.
   const lamp = new THREE.HemisphereLight(0xfff1de, 0x4d4842, 1); at.add(lamp);
   const glass = makeGlass(at, [1, -1].map((sg) => [sg, mid(0) - MOD / 2, mid(N - 1) + MOD / 2]), wallX, SILL, HEAD, new THREE.Vector3(0, FLOOR + 1.25, mid(3) + .3));
-  const eye = new THREE.Vector3(-.93, FLOOR + 1.215, mid(3) - ROW + .10), look = new THREE.Vector3(eye.x - 1, eye.y - .20, eye.z + .86);
+  const eye = new THREE.Vector3(-.93 * SIDE, FLOOR + 1.215, mid(3) - ROW + .10), look = new THREE.Vector3(eye.x - SIDE, eye.y - .20, eye.z + .86);
   return {
     eye, look, show(on) { at.visible = on; },
     update(m, { night, next, time }) {
-      at.matrix.copy(m); at.updateMatrixWorld(true); lamp.intensity = mix(1.9, 1.75, night); lamp.color.setRGB(1, mix(.95, .86, night), mix(.89, .68, night));
+      at.matrix.copy(m); if (SIDE < 0) at.matrix.multiply(mirror); at.updateMatrixWorld(true); lamp.intensity = mix(1.9, 1.75, night); lamp.color.setRGB(1, mix(.95, .86, night), mix(.89, .68, night));
       if (shown !== next + time) { shown = next + time; write(next, time); } glass.update(inside, night);
     },
   };

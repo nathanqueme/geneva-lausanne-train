@@ -2,10 +2,11 @@
 import * as THREE from "three";
 import { DATA, grab, outdoors, clamp, rnd } from "./core.js";
 import { GROUND } from "./ground.js";
+import { L } from "./lines.js";
 
 const C = 256, ROWS = 64, COLS = 43, HALF = 64; // see tools/strip.py
 export class Strip {
-  constructor(line, scene, detail, low) { this.line = line; this.scene = scene; this.detail = detail; this.low = low; this.parts = new Map(); this.busy = 0; this.n = Math.ceil(line.length / C); this.reach = low ? 700 : 1500; this.density = 1; }
+  constructor(line, scene, detail, low) { this.line = line.out ?? line; line = this.line; this.scene = scene; this.detail = detail; this.low = low; this.parts = new Map(); this.busy = 0; this.n = Math.ceil(line.length / C); this.reach = low ? 700 : 1500; this.density = 1; }
   async load() {
     const d = new Int16Array(await grab("strip.bin")), n = d.length / COLS; this.h = new Float32Array(d.length); for (let c = 0; c < COLS; c++) { let v = 0; for (let r = 0; r < n; r++) { v += d[r * COLS + c]; this.h[r * COLS + c] = v / 50; } } this.rows = n;
     const I = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) { const a = r * COLS + c, b = a + COLS; I.push(a, b, a + 1, b, b + 1, a + 1); } this.index = new THREE.BufferAttribute(new Uint16Array(I), 1); this.tuft = tuft(); this.blades = blades();
@@ -33,6 +34,7 @@ export class Strip {
     .replace("#include <begin_vertex>", `vec3 gc = textureLod(tG, aB.xy, 0.0).rgb; float gr = smoothstep(0.3, 0.8, grassy(gc)) * step(textureLod(tE, aB.xy, 0.0).r, 0.485); vC = groundHue(gc); vUp = position.y; vec3 o = (modelMatrix * vec4(aA.xyz, 1.0)).xyz; float far = smoothstep(105.0, 60.0, distance(o, cameraPosition)); float a = aA.w * 6.283, sz = gr * far * (0.32 + 0.5 * fract(aA.w * 17.0)); if (aA.w > 0.96) sz *= 1.7; vec3 transformed = aA.xyz + vec3(position.x * cos(a) - position.z * sin(a), position.y * 0.52, position.x * sin(a) + position.z * cos(a)) * sz; transformed.xz += vec2(sin(uTime * 2.1 + aA.x * 0.7), cos(uTime * 1.7 + aA.z * 0.6)) * position.y * 0.05 * sz; if (sz < 0.06) transformed = vec3(0.0, -1e5, 0.0);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vC; varying float vUp;").replace("#include <map_fragment>", "vec4 bl = texture2D(map, vMapUv); diffuseColor = vec4(vC * vec3(1.0, 1.1, 0.72) * mix(0.72, 1.32, vUp) * (0.7 + bl.g * 0.8), bl.a);").replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); }, "blades"); }
   update(s) {
+    s = L.fwd(s); // the strip counts as its files do
     for (const [k, o] of this.parts) { const d = Math.abs((k + 0.5) * C - s); if (o.m) { if (d > this.reach + 500) { this.scene.remove(o.m, o.q); o.m.geometry.dispose(); o.q.geometry.dispose(); o.m.material.dispose(); o.q.material.dispose(); o.map.image.close?.(); o.map.dispose(); o.edge.image.close?.(); o.edge.dispose(); this.parts.delete(k); } else { o.q.visible = d < 235 && this.density > 0; o.q.geometry.instanceCount = o.q.userData.n * this.density | 0; } } }
     this.s = s; this.pump();
   }

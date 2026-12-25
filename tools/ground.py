@@ -1,7 +1,7 @@
 """Clean ground for close up: how far it is to the edge of the asphalt, and the calm colour of everything that is not paved."""
 import sys,os,json; sys.path.insert(0,os.path.dirname(__file__))
 import tiles as TL; from tiles import *; from scipy.ndimage import median_filter,binary_opening,binary_closing,label,zoom
-O=os.path.dirname(__file__)+'/../public/data/'; WID={'motorway':11,'motorway_link':6,'trunk':9,'trunk_link':6,'primary':8,'primary_link':5,'secondary':7,'secondary_link':5,'tertiary':6.5,'tertiary_link':5,'residential':5.5,'unclassified':5,'living_street':5,'service':3.6,'track':2.6,'pedestrian':4.5,'footway':1.8,'cycleway':2.2,'path':1.2,'steps':1.8,'unknown':3}
+O=DATA; WID={'motorway':11,'motorway_link':6,'trunk':9,'trunk_link':6,'primary':8,'primary_link':5,'secondary':7,'secondary_link':5,'tertiary':6.5,'tertiary_link':5,'residential':5.5,'unclassified':5,'living_street':5,'service':3.6,'track':2.6,'pedestrian':4.5,'footway':1.8,'cycleway':2.2,'path':1.2,'steps':1.8,'unknown':3}
 RANGE=8. # metres to each side that the edge map covers
 def setup2():
     global RD,GREEN,PARK,OB; TL.setup(False); OB=TL.OB
@@ -25,9 +25,13 @@ def ground(t):
     im=np.asarray(Image.open(G+f'img1/{t}.jpg')).astype('f4')/255; m=np.stack([gaussian_filter(im[...,c],1.6) for c in range(3)],-1); mx=m.max(-1);mn=m.min(-1);lu=m@np.array([.3,.6,.1],'f4')
     house=ras([b for b in near(OB,bb)]); green=ras(near(GREEN,bb)); road=ras(near(RD,bb)); park=ras(near(PARK,bb))
     grey=((mx-mn)/np.maximum(mx,.05)<.17)&(lu>.27)&(m[...,1]-np.maximum(m[...,0],m[...,2])<.012)&~green&~house; grey|=house&~green
+    if LINE!='geneva': # dry grass of a southern summer is nearly grey, but warm; asphalt there is neutral or blue
+        warm=(m[...,0]+m[...,1])/2-m[...,2]; grey=((mx-mn)/np.maximum(mx,.05)<.15)&(lu>.30)&(warm<np.where(lu>.62,.07,.022))&(m[...,1]-np.maximum(m[...,0],m[...,2])<.008)&~green&~house
     small=grey[::2,::2]; small=binary_opening(binary_closing(small,iterations=2),iterations=3); l,n=label(small)
     if n: c=np.bincount(l.ravel()); c[0]=0; small=(c>250)[l]
     grey=gaussian_filter(np.repeat(np.repeat(small,2,0),2,1).astype('f4'),3)>.5
+    if LINE!='geneva': # gravel along the rails, and all the way between tracks side by side
+        r=[g.buffer(5) for g in near(TL.RAIL,bb)]; r=unary_union(r).buffer(-2.2) if r else None; grey|=house|ras(list(getattr(r,'geoms',[r])) if r else [])
     pav=grey|road|park; px=1000/2048; d=(distance_transform_edt(pav)-distance_transform_edt(~pav))*px; d=gaussian_filter(d,1.0)
     # colour: without asphalt, houses, and the dark of shadows and trees
     bad=binary_dilation(pav,iterations=2)|binary_dilation(house,iterations=6)|(lu<.17)|binary_dilation((m[...,2]>m[...,1]*.93)|(m[...,0]>m[...,1]*1.33),iterations=2); half=im.reshape(1024,2,1024,2,3).mean((1,3)); c=fill(half,~bad.reshape(1024,2,1024,2).any((1,3)),(1.6,4,12,36,110)); town=gaussian_filter((~green).astype('f4').reshape(1024,2,1024,2).mean((1,3))*gaussian_filter(house.reshape(1024,2,1024,2).max((1,3)).astype('f4'),25).clip(0,.12)/.12,6)[...,None]*.5; c=c*(1-town)+np.array([.37,.43,.22],'f4')*town; L1=c@np.array([.3,.6,.1],'f4'); L2=gaussian_filter(L1,30); L=.55*L1+.45*L2; L=.40+(L-.40)*.75; c=np.clip(c*(L/np.maximum(L1,.05))[...,None],0,1)
@@ -54,4 +58,5 @@ if __name__=='__main__':
     setup2(); ts=sorted((t for t in D if os.path.exists(G+f'img1/{t}.jpg')),key=D.get)
     if len(sys.argv)>1: ts=sys.argv[1].split(',')
     with Pool(4) as p: r=p.map(one,ts,chunksize=2)
+    if len(sys.argv)<2: json.dump(sorted(ts),open(O+'fine.json','w'))
     print(len(r),'edges MB',sum(a for a,b in r)/1e6,'colour MB',sum(b for a,b in r)/1e6)

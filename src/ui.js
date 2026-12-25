@@ -1,12 +1,13 @@
 // Everything written over the picture. The start screen stands in index.html; it comes to life when makeUI is called.
 // makeUI({ line, ride, onView, onTime, onStart, sound, view = "seat", time = "noon" }) -> { update(dt, { s, view }), setView(name), setTime(name), started, view, time }
 //  - main makes the ride and the sound, calls ride.update(dt), then ui.update(dt, …) and sound.update(ride, dt, view) every frame.
-//  - The board button calls sound.wake() and ride.board() itself, then onStart(). Before that the train just stands in Genève.
+//  - The board button calls sound.wake() and ride.board() itself, then onStart(). Before that the train just stands at the first station.
 //  - onView / onTime are called when the player chooses, not at the beginning: start the scene with the same `view` and `time`.
 //  - Choosing a time of day also sets ride.clock. Pass `view` to update() if main can change it on its own.
 //  - #ui lets the pointer through: drag, wheel and pinch on the picture reach the canvas (#view).
 //  - While loading, main may write into the button: document.getElementById("board").textContent = "…".
-import { NOTES } from "./notes.js";
+import { L as WHERE } from "./lines.js";
+const NOTES = WHERE.notes;
 
 const VIEWS = [["seat", "Window seat"], ["cab", "Driver’s cab"], ["chase", "Outside"], ["fly", "Fly"]];
 const TIMES = [["morning", "Morning", 8], ["noon", "Noon", 12], ["sunset", "Sunset", 20], ["night", "Night", 22]];
@@ -51,17 +52,17 @@ export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onSta
   const nextEl = $(".next"), [small, strong, em] = nextEl.children, clock = $("time"), speed = $(".speed b"), go = $("#b-go"), toastEl = $(".toast"), map = $(".map"), board = $("#board"), views = $("#start-views");
   views.innerHTML = viewRow();
 
-  // ---- the shore, turned so that the ride goes from left to right; the lake is below
+  // ---- the shore, turned so that the ride goes from left to right; the lake is below, or above on the way back
   const p = line.p, n = line.n, x0 = p[0], z0 = p[2], ax = p[n * 3 - 3] - x0, az = p[n * 3 - 1] - z0, len = Math.hypot(ax, az), pts = [];
-  for (let i = 0; i < n; i += 30) { const x = p[i * 3] - x0, z = p[i * 3 + 2] - z0; pts.push([(x * ax + z * az) / len, (z * ax - x * az) / len]); }
+  for (let i = 0; i < n; i += 30) { const x = p[i * 3] - x0, z = p[i * 3 + 2] - z0; pts.push([WHERE.winds ? i / n * len : (x * ax + z * az) / len, (z * ax - x * az) / len]); }
   const span = Math.max(...pts.map((q) => q[0])), lo = Math.min(...pts.map((q) => q[1])), hi = Math.max(...pts.map((q) => q[1])), H = 90, k = W / span, flat = Math.min(k, 46 / (hi - lo));
   for (const q of pts) { q[0] *= k; q[1] = 14 + (q[1] - lo) * flat; }
   const place = (s) => { const u = clamp(s / line.ds / 30, 0, pts.length - 1.001), i = Math.floor(u), t = u - i, a = pts[i], b = pts[i + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
-  const path = "M" + pts.map((q) => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L");
-  map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fc4e8" stop-opacity=".5"/><stop offset="1" stop-color="#7fc4e8" stop-opacity="0"/></linearGradient><clipPath id="done"><rect y="-9" width="0" height="${H + 18}"/></clipPath></defs>
-    <path d="${path}L${W} ${H}L0 ${H}Z" fill="url(#lake)"/><path class="way" d="${path}"/><path class="gone" d="${path}" clip-path="url(#done)"/></svg><i class="me"></i>`;
+  const shore = WHERE.back ? -14 : H, path = "M" + pts.map((q) => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L");
+  map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lake" x1="0" y1="${WHERE.back ? 1 : 0}" x2="0" y2="${WHERE.back ? 0 : 1}"><stop offset="0" stop-color="#7fc4e8" stop-opacity=".5"/><stop offset="1" stop-color="#7fc4e8" stop-opacity="0"/></linearGradient><clipPath id="done"><rect y="-9" width="0" height="${H + 18}"/></clipPath></defs>
+    <path d="${path}L${W} ${shore}L0 ${shore}Z" fill="url(#lake)"${WHERE.rivers ? ' opacity="0"' : ""}/><path class="way" d="${path}"/><path class="gone" d="${path}" clip-path="url(#done)"/></svg><i class="me"></i>`;
   const gone = map.querySelector("rect"), me = map.querySelector(".me"), xs = ride.stops.map((q) => place(q.at)), stops = ride.stops.map((q, i) => {
-    const b = el("button", "stop", `<i></i><span>${q.name}</span>`), [x, y] = xs[i], a = i ? (xs[i - 1][0] + x) / 2 : -55, c = i < xs.length - 1 ? (xs[i + 1][0] + x) / 2 : W + 75;
+    const b = el("button", "stop", `<i></i><span>${WHERE.short?.[q.name] ?? q.name}</span>`), [x, y] = xs[i], a = i ? (xs[i - 1][0] + x) / 2 : -55, c = i < xs.length - 1 ? (xs[i + 1][0] + x) / 2 : W + 75;
     b.classList.toggle("first", i === 0); b.classList.toggle("last", i === xs.length - 1); b.classList.toggle("up", i > 0 && i < xs.length - 1 && xs[i + 1][0] - x < 75);
     b.style.cssText = `left:${a / 10}%;width:${(c - a) / 10}%;--x:${(x - a) / (c - a) * 100}%;--y:${y / H * 100}%`; b.title = `Go to ${q.name}`;
     b.onclick = () => { ride.jump(i); if (i) toast(`On the way to ${q.name}`, "", 2.5); b.blur(); }; map.append(b); return b;
@@ -124,7 +125,7 @@ export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onSta
     if (ride.eventId !== seen) {
       seen = ride.eventId; const q = ride.stops[ride.next];
       if (ride.events === "arrive") toast(q.name, `Doors open on the ${q.side}`);
-      else if (ride.events === "end") toast(q.name, "End of the ride. See you soon!", 12);
+      else if (ride.events === "end") toast(q.name, WHERE.bye, 12);
       else if (ride.events === "soon") toast(`Prochain arrêt : ${q.name}`, "", 4);
     }
     // How far ahead we have looked for places; after a jump it starts afresh.
@@ -135,12 +136,12 @@ export function makeUI({ line, ride, onView = () => {}, onTime = () => {}, onSta
     }
     if ((tick -= dt) > 0) return; tick = 0.2;
     const i = ride.next, q = ride.stops[i], on = ride.stopped, d = ride.toNext, min = ride.eta(i) / 60;
-    text(small, ride.done ? "Terminus" : on ? "Now at" : "Next stop"); text(strong, q.name);
+    text(small, ride.done ? "Terminus" : on ? "Now at" : "Next stop"); text(strong, q.name); strong.classList.toggle("long", q.name.length > 12);
     const w = ride.wait, after = ride.stops[i + 1]?.name;
     text(em, ride.done ? "" : on ? (w > 60 ? `Next: ${after}` : w > 2 ? `Leaving in ${Math.ceil(w)} s` : "Doors closing") : (d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m") + " · " + (min < 1 ? "less than a minute" : Math.round(min) + " min"));
     text(clock, pad(ride.clock / 3600) + ":" + pad(ride.clock / 60 % 60)); text(speed, String(Math.round(ride.v * 3.6)));
-    const show = ride.done ? "again" : on && w > 2.3 && w <= 60 ? "leave" : ""; if (go.dataset.show !== show) { go.dataset.show = show; go.innerHTML = show === "again" ? icon("again") + "Ride again" : icon("door") + "Close the doors"; go.title = show === "again" ? "Start again in Genève" : "Leave now (space)"; }
-    const mid = s - ride.trainLength / 2, [x, y] = place(mid); me.style.left = x / 10 + "%"; me.style.top = y / H * 100 + "%"; gone.setAttribute("width", x.toFixed(1));
+    const show = ride.done ? "again" : on && w > 2.3 && w <= 60 ? "leave" : ""; if (go.dataset.show !== show) { go.dataset.show = show; go.innerHTML = show === "again" ? icon("again") + "Ride again" : icon("door") + "Close the doors"; go.title = show === "again" ? `Start again in ${WHERE.from}` : "Leave now (space)"; }
+    const mid = s - ride.trainLength / 2, [x, y] = place(mid); me.style.left = x / 10 + "%"; me.style.top = y / H * 100 + "%"; gone.setAttribute("width", Math.max(0, x).toFixed(1));
     stops.forEach((b, k) => { b.classList.toggle("past", k < i); b.classList.toggle("now", k === i); });
   }
   setView(view); setTime(time); setFast(ride.fast || 1); drawMute(); drawNotes(); update(1);

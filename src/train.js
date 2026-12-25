@@ -1,12 +1,13 @@
-// The RegioExpress: six double-deck cars that follow the line, the saloon we sit in and the driver's cab.
+// The train, six double-deck cars or three lower ones, that follow the line, the saloon we sit in and the driver's cab.
 import * as THREE from "three";
 import { U, aim, smooth } from "./core.js";
 import { makeBodies, PITCH, BOGIE, DOOR, DW, NOSE } from "./train/body.js";
 import { paint, ghost } from "./train/paint.js";
 import { makeSaloon } from "./train/saloon.js";
 import { makeCab } from "./train/cab.js";
+import { L as WHERE } from "./lines.js";
 
-const CARS = 6, OURS = 2, WHEEL = 0.46;
+const CARS = WHERE.train.cars, OURS = WHERE.train.ours, WHEEL = 0.46;
 
 export async function makeTrain({ line, outside, inside }) {
   const length = CARS * PITCH, B = makeBodies(), M = B.mat, cars = [];

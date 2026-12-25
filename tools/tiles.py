@@ -6,8 +6,7 @@ from shapely.ops import unary_union
 from rasterio.features import rasterize; from rasterio.transform import from_origin
 from scipy.ndimage import maximum_filter,binary_dilation,gaussian_filter,distance_transform_edt,map_coordinates
 from scipy.spatial import cKDTree; from PIL import Image; from multiprocessing import Pool
-OUT=os.path.dirname(__file__)+'/../public/data/t/'
-E0,N0=2516000,1146000
+OUT=DATA+'t/'
 L=np.load(G+'line.npy'); D=json.load(open(G+'dist.json')); LK=cKDTree(L[:,:2])
 def shp(f,filt,cols=[]):
     t=pq.read_table(G+f+'.parquet',columns=['geometry','class','subtype']+cols,filters=filt).to_pylist(); out=[]
@@ -21,12 +20,14 @@ def setup(dxf=True):
     global LAKE,VINE,OB,BR,RAIL,DX,PLAT,OUT_
     OUT_={tuple(x) for x in json.load(open(G+'clash.json'))}
     b=[g.buffer(4) for g,_ in shp('infrastructure',(pc.field('class')=='platform'))]; b=[g for g in b if g.geom_type=='Polygon']; PLAT=(b,STRtree(b)); global PC; PC=cKDTree(np.array([g.centroid.coords[0] for g in b]))
-    w=shp('water',(pc.field('class')=='lake')); LAKE=max((g for g,_ in w if g.geom_type=='Polygon'),key=lambda g:g.area)
+    w=shp('water',(pc.field('class')=='lake')); LAKE=max((g for g,_ in w if g.geom_type=='Polygon'),key=lambda g:g.area) if LINE=='geneva' else None
     VINE=[g.buffer(0) for g,_ in shp('land_use',(pc.field('class')=='vineyard')) if g.geom_type=='Polygon']; VINE=(VINE,STRtree(VINE))
     b=[g for g,_ in shp('building',None) if g.geom_type=='Polygon']; OB=(b,STRtree(b))
     s=shp('segment',None,['road_flags','rail_flags']); fl=lambda x:{v for k in('road_flags','rail_flags') for f in (x[k] or []) for v in f['values']}
     b=[g for g,x in s if 'is_bridge' in fl(x)]; BR=(b,STRtree(b))
     b=[g for g,x in s if x['subtype']=='rail' and x['class'] not in('subway','tram','funicular') and not fl(x)&{'is_tunnel','is_disused','is_abandoned'}]; RAIL=(b,STRtree(b))
+    global RIVER; RIVER=None
+    if os.path.exists(G+'river.npz'): a=np.load(G+'river.npz'); RIVER=(np.stack([a['d'],a['z']]).astype('f4'),float(a['x']),float(a['y']))
     DX={}
     for f in sorted(os.listdir(G+'bld')) if dxf else []:
         a=np.load(G+'bld/'+f); v,fc,bi,ly=a['v'],a['f'],a['b'],a['l']
@@ -53,7 +54,7 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
     def roof(c): # one colour for the whole roof: what the photograph shows most, as 5+6+5 bits
         k=pic[np.clip(((y0+1000-c[:,1])/1000*pn).astype(int),0,pn-1),np.clip(((c[:,0]-x0)/1000*pn).astype(int),0,pn-1)].astype(float); l=k.sum(1); k=k[(l>=np.percentile(l,35))&(l<=np.percentile(l,85))] if len(k)>5 else k; q=np.median(k,0) if len(k) else np.array([128.,120,115]); m=q.mean(); q=np.clip(m+(q-m)*1.15,0,255); q=q*max(1,58/max(m,1)); q=np.clip(q,0,255).astype(int)
         v=(q[0]>>3)<<11|(q[1]>>2)<<5|(q[2]>>3); return v-65536 if v>32767 else v
-    def add(tri,ground,fid,force=None):
+    def add(tri,ground,fid,plain=False):
         a=tri[:,1]-tri[:,0]; b=tri[:,2]-tri[:,0]; nr=np.cross(a,b); ar=np.linalg.norm(nr,axis=1); k=ar>.05; tri,nr,ar=tri[k],nr[k],ar[k]
         if not len(tri): return
         nr/=ar[:,None]; wall=np.abs(nr[:,2])<.2
@@ -70,7 +71,7 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
             for q,i in enumerate(w):
                 d=(tri[i,0,0]-x0)*np.cos(ang[q])+(tri[i,0,1]-y0)*np.sin(ang[q]); key.setdefault((round(ang[q]*12)%38,round(d*1.2)),[]).append(i)
             for g in key.values():
-                a=nr[g[0]]; tx,ty=-a[1],a[0]; u=(tri[g][...,0]-x0)*tx+(tri[g][...,1]-y0)*ty; u-=u.min(); W=u.max(); bay=max(0,round(W/(6. if typ==2 else 2.9))) if W>1.8 else 0
+                a=nr[g[0]]; tx,ty=-a[1],a[0]; u=(tri[g][...,0]-x0)*tx+(tri[g][...,1]-y0)*ty; u-=u.min(); W=u.max(); bay=max(0,round(W/(6. if typ==2 else 2.9))) if W>1.8 and not plain else 0
                 U[g,:,0]=(u/max(W,.1)*bay) if bay else -1; U[g,:,1]=(tri[g][...,2]-ground)/fh
         up=np.flatnonzero(~wall)
         if len(up): # the colour at many places on the roof, larger faces more often
@@ -86,8 +87,8 @@ def buildings(t,x0,y0,h0,dtm,full,dsm):
             if on:
                 a=np.abs(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])[:,2]); k=a>.3; g=unary_union([Polygon(z).buffer(.01) for z in tri[k][...,:2]]) if k.any() else None
                 if g is not None and g.area>0 and g.intersection(unary_union(on)).area>.45*g.area: continue
-        if not full and (np.ptp(c[:,2])<4.5 or len(tri)>400): continue
-        add(tri,g_at(m[0],m[1]),int(abs(m[0]*7.3+m[1]*3.1))%256); n+=1
+        if not full and str(ly)!='s' and (np.ptp(c[:,2])<4.5 or len(tri)>400): continue
+        fid=int(abs(m[0]*7.3+m[1]*3.1))%256; fid={'b':fid*110//256,'s':fid*110//256,'c':110+fid*80//256,'g':190+fid*66//256}.get(str(ly),fid); add(tri,g_at(m[0],m[1]),fid,str(ly)=='s'); n+=1
         q=tri[np.abs(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])[:,2])>.5][...,:2]
         cov+=[(Polygon(z),1) for z in q]
     tf=from_origin(x0,y0+1000,1,1); cv=rasterize(cov,(1000,1000),transform=tf,dtype='u1') if cov else np.zeros((1000,1000),'u1')
@@ -180,19 +181,25 @@ def vines(t,x0,y0,h0,dtm):
     o=np.array(out); a=np.zeros((len(o),6),'<i2'); at=lambda x,y:dtm[np.clip(((y0+1000-y)/2).astype(int),0,499),np.clip(((x-x0)/2).astype(int),0,499)]
     for i in(0,1): a[:,3*i]=(o[:,2*i]-x0-500)*50; a[:,3*i+1]=(at(o[:,2*i],o[:,2*i+1])-h0)*50; a[:,3*i+2]=-(o[:,2*i+1]-y0-500)*50
     return a.tobytes(),len(a)
-def tile(t):
+def heights(t):
+    """The ground of a square as the game draws it."""
     e,n=map(int,t.split('-')); x0,y0=e*1000,n*1000; dist=D[t]; full=dist<700; d3=grid('dtm',t,500); dtm=d3[500:1000,500:1000]
     step=4 if dist<200 else 8 if full else 20; m=1000//step
     q=(np.arange(m+1)*step)/2-.5+500; R,C=np.meshgrid(q,q,indexing='ij'); sm=gaussian_filter(d3,.6 if step==4 else 1.2 if step==8 else 3.5); h=map_coordinates(sm,[R,C],order=1)
     X,Y=np.meshgrid(x0+np.arange(m+1)*step,y0+1000-np.arange(m+1)*step)
     # the bed of the lake
-    b=box(x0-300,y0-300,x0+1300,y0+1300); lk=LAKE.intersection(b); water=0.
+    b=box(x0-300,y0-300,x0+1300,y0+1300); lk=LAKE.intersection(b) if LAKE else Polygon(); water=0.
     if not lk.is_empty:
         k=rasterize([(lk,1)],(800,800),transform=from_origin(x0-300,y0+1300,2,2),dtype='u1'); dd=distance_transform_edt(k)*2-distance_transform_edt(1-k)*2
         v=map_coordinates(dd,[(np.arange(m+1)*step+300)[:,None].repeat(m+1,1)/2,(np.arange(m+1)*step+300)[None].repeat(m+1,0)/2],order=1); water=float((v>0).mean())
         h=np.where(v>0,372-np.minimum(9,.25+v*.22),np.maximum(h,372.35))
+    if RIVER is not None: # rivers and canals each have their own height
+        w,x1,y1=RIVER; c=(X-x1)/4-.5; r=(y1-Y)/4-.5; dd=map_coordinates(w[0],[r,c],order=1,mode='nearest'); lv=map_coordinates(w[1],[r,c],order=1,mode='nearest'); h=np.where(dd>-2,lv-.25-np.minimum(4,np.maximum(0,dd)*.3),np.where((dd>-12)&(h<lv+.15),lv+.15,h))
     # room for the ballast
-    dl,i=LK.query(np.c_[X.ravel(),Y.ravel()]); z=L[i,2]; dl=dl.reshape(h.shape);z=z.reshape(h.shape); lim=z-.75+np.maximum(0,dl-7)*.9; h=np.where((dl<30)&(np.abs(h-z)<9),np.minimum(h,lim),h)
+    dl,i=LK.query(np.c_[X.ravel(),Y.ravel()]); z=L[i,2]; dl=dl.reshape(h.shape);z=z.reshape(h.shape); lim=z-.75+np.maximum(0,dl-7)*.9; h=np.where((dl<30)&(np.abs(h-z)<(9 if LINE=='geneva' else 25)),np.minimum(h,lim),h)
+    return h,d3,dtm,water
+def tile(t):
+    e,n=map(int,t.split('-')); x0,y0=e*1000,n*1000; dist=D[t]; full=dist<700; step=4 if dist<200 else 8 if full else 20; h,d3,dtm,water=heights(t)
     h0=float(np.floor(h.min())); H=np.round((h-h0)*20).astype('<i4'); HD=np.diff(H,axis=1,prepend=0); HD[:,0]=np.diff(H[:,0],prepend=0); HD=HD.astype('<i2')
     dsm=np.load(G+f'dsm/{t}.npy') if full and os.path.exists(G+f'dsm/{t}.npy') else None
     B,nb,cv,cnt=(b'',0,None,(0,0)) if water>.999 else buildings(t,x0,y0,h0,dtm,full,dsm)

@@ -5,8 +5,9 @@ import { SKY, S } from "./sky.js";
 import { Trees } from "./trees.js";
 import { Strip } from "./strip.js";
 import { GROUND } from "./ground.js";
+import { L } from "./lines.js";
 
-const LAKE = 372, KM = 1000, FE = -48000, FS = -40000, FW = 132000, FH = 124000; // the far country's west and north edges, and its size
+const LAKE = L.lake, BED = L.rivers ? -1000 : L.lake, KM = 1000, FE = (L.farE - L.e0) * KM, FS = (L.n0 - L.farN) * KM, FW = 132000, FH = 124000; // the far country's west and north edges, and its size
 const tex = (img, srgb = true) => { const t = new THREE.Texture(img); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; if (!srgb) t.format = THREE.RedFormat; t.anisotropy = 8; t.needsUpdate = true; return t; };
 async function picture(name, max) { const b = await (await fetch(DATA + name)).blob(); const i = await createImageBitmap(b); return i.width > max ? createImageBitmap(i, { resizeWidth: max, resizeHeight: max, resizeQuality: "medium" }).then((x) => (i.close(), x)) : i; }
 
@@ -17,7 +18,7 @@ export class World {
   }
   async load() {
     const [names, near, far, hue, lake] = await Promise.all([fetch(DATA + "tiles.json").then((r) => r.json()), fetch(DATA + "fine.json").then((r) => r.json()), grab("far.bin"), picture("far.webp", this.low ? 1024 : 4096), grab("lake.bin"), this.strip.load()]);
-    this.fine = new Set(near); this.names = names.map((t) => { const [e, n] = t.split("-").map(Number); return { t, x: (e - 2516) * KM + 500, z: -((n - 1146) * KM + 500), e, n }; });
+    this.fine = new Set(near); this.names = names.map((t) => { const [e, n] = t.split("-").map(Number); return { t, x: (e - L.e0) * KM + 500, z: -((n - L.n0) * KM + 500), e, n }; });
     this.makeFar(new Int16Array(far), hue); this.makeLake(lake); this.houseMat = houses(); this.vineMat = vines(this.vineLeaf); this.vineBox = vineBox();
   }
   // ---- far away
@@ -29,9 +30,9 @@ export class World {
       Object.assign(s.uniforms, { tN: { value: tn }, tMask: { value: this.mask }, uMirror: this.uMirror });
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "vec3 transformed = position; vP = position; { float q = max(0.0, distance(cameraPosition.xz, position.xz) - 14000.0); transformed.y -= q * q / 14.8e6; }");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; uniform sampler2D tN, tMask; uniform float uMirror; float farLit = 0.0;")
-        .replace("#include <map_fragment>", `vec2 g = vec2(vP.x + 48000.0, vP.z + 40000.0); if (texture2D(tMask, g / vec2(132000.0, 124000.0)).r > 0.5 && uMirror < 0.5) discard; if (vP.y < 371.0) discard;
+        .replace("#include <map_fragment>", `vec2 g = vec2(vP.x - (${FE}.0), vP.z - (${FS}.0)); if (texture2D(tMask, g / vec2(132000.0, 124000.0)).r > 0.5 && uMirror < 0.5) discard; if (vP.y < ${L.sea.toFixed(1)}) discard;
           vec3 fc = texture2D(map, vMapUv).rgb; float fl = dot(fc, vec3(0.3, 0.6, 0.1)); fc = mix(vec3(fl), fc, 0.62) * vec3(1.10, 1.0, 0.86); vec3 fn = normalize(texture2D(tN, (g / 125.0 + 0.5) / vec2(${W}.0, ${H}.0)).xyz * vec3(2.0, 1.0, 2.0) - vec3(1.0, 0.0, 1.0));
-          float snow = smoothstep(0.35, 0.75, fl) * smoothstep(1100.0, 1700.0, vP.y); snow = max(snow, smoothstep(2350.0, 3000.0, vP.y + fn.y * 500.0 - 380.0) * smoothstep(0.45, 0.72, fn.y)); float rock = smoothstep(0.80, 0.58, fn.y) * smoothstep(1300.0, 2100.0, vP.y); fc = mix(fc * vec3(1.06, 1.10, 1.0), vec3(0.20, 0.19, 0.185), rock * 0.75); fc = mix(fc, vec3(0.84, 0.88, 0.94), snow); diffuseColor.rgb = fc; vec3 fs = texture2D(map, vMapUv).rgb; float town = smoothstep(0.02, 0.07, min(fs.r, fs.b)) * smoothstep(1100.0, 600.0, vP.y); float fd = length(vWay); vec2 fg = vP.xz / 95.0; vec2 fi = floor(fg); float fh = fract(sin(dot(fi, vec2(12.9898, 78.233))) * 43758.5453); vec2 fq = fract(fg) - 0.25 - 0.5 * vec2(fract(fh * 57.0), fract(fh * 91.0)); float fr = max(0.09, fd / 95.0 * 0.0011); farLit = town * step(0.62, fh) * smoothstep(fr, fr * 0.2, length(fq)) * uNight * (0.4 + fh); farLit += town * uNight * 0.01;`)
+          float snow = smoothstep(0.35, 0.75, fl) * smoothstep(1100.0, 1700.0, vP.y); snow = max(snow, smoothstep(${L.snow[0]}.0, ${L.snow[1]}.0, vP.y + fn.y * 500.0 - 380.0) * smoothstep(0.45, 0.72, fn.y)); float rock = smoothstep(0.80, 0.58, fn.y) * smoothstep(1300.0, 2100.0, vP.y); fc = mix(fc * vec3(1.06, 1.10, 1.0), vec3(0.20, 0.19, 0.185), rock * 0.75); fc = mix(fc, vec3(0.84, 0.88, 0.94), snow); diffuseColor.rgb = fc; vec3 fs = texture2D(map, vMapUv).rgb; float town = smoothstep(0.02, 0.07, min(fs.r, fs.b)) * smoothstep(1100.0, 600.0, vP.y); float fd = length(vWay); vec2 fg = vP.xz / 95.0; vec2 fi = floor(fg); float fh = fract(sin(dot(fi, vec2(12.9898, 78.233))) * 43758.5453); vec2 fq = fract(fg) - 0.25 - 0.5 * vec2(fract(fh * 57.0), fract(fh * 91.0)); float fr = max(0.09, fd / 95.0 * 0.0011); farLit = town * step(0.62, fh) * smoothstep(fr, fr * 0.2, length(fq)) * uNight * (0.4 + fh); farLit += town * uNight * 0.01;`)
         .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += farLit * mix(vec3(1.0, 0.60, 0.26), vec3(1.0, 0.86, 0.66), fract(vP.x * 0.0137)) * 2.2;")
         .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(mat3(viewMatrix) * fn); vec3 nonPerturbedNormal = normal;");
     }, "alps");
@@ -40,7 +41,7 @@ export class World {
     for (let r0 = 0; r0 < H - 1; r0 += B) for (let c0 = 0; c0 < W - 1; c0 += B) {
       const r1 = Math.min(H - 1, r0 + B), c1 = Math.min(W - 1, c0 + B), x = FE + (c0 + c1) * 62.5, z = FS + (r0 + r1) * 62.5, d = Math.max(0, Math.hypot(x / 1.6, z) - 20000), st = d === 0 ? 1 : base, nr = Math.ceil((r1 - r0) / st), nc = Math.ceil((c1 - c0) / st), P = new Float32Array((nr + 1) * (nc + 1) * 3), T = new Float32Array((nr + 1) * (nc + 1) * 2), I = []; let top = 0;
       for (let a = 0, i = 0; a <= nr; a++) for (let b = 0; b <= nc; b++, i++) { const r = Math.min(r1, r0 + a * st), c = Math.min(c1, c0 + b * st); P[i * 3] = FE + c * 125; P[i * 3 + 1] = h[r * W + c]; P[i * 3 + 2] = FS + r * 125; top = Math.max(top, P[i * 3 + 1]); T[i * 2] = c / (W - 1); T[i * 2 + 1] = r / (H - 1); if (a < nr && b < nc) { const k = nc + 1; I.push(i, i + k, i + 1, i + 1, i + k, i + k + 1); } }
-      if (top < 340) continue;
+      if (top < L.sea - 31) continue;
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.BufferAttribute(T, 2)); g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(P.length).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.renderOrder = 6; m.userData.cells = [Math.floor(c0 / 8), Math.ceil(c1 / 8), Math.floor(r0 / 8), Math.ceil(r1 / 8)]; this.far.add(m);
     }
     this.scene.add(this.far);
@@ -48,8 +49,8 @@ export class World {
   uMirror = { value: 0 };
   // ---- the lake, with the mountains upside down in it
   makeLake(b) {
-    const [n, m] = new Uint32Array(b, 0, 2), p = new Float32Array(b, 8, n * 2), P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { P[i * 3] = p[i * 2]; P[i * 3 + 2] = p[i * 2 + 1]; }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 8, m), 1)); 
+    const [n, m] = new Uint32Array(b, 0, 2), k = L.rivers ? 3 : 2, p = new Float32Array(b, 8, n * k), P = L.rivers ? p : new Float32Array(n * 3); if (!L.rivers) for (let i = 0; i < n; i++) { P[i * 3] = p[i * 2]; P[i * 3 + 2] = p[i * 2 + 1]; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, 8 + n * 4 * k, m), 1)); 
     this.rt = new THREE.WebGLRenderTarget(this.low ? 512 : 1024, this.low ? 256 : 512, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.mirrorScene = new THREE.Scene();
     const q = this.lake = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...S, tRef: { value: this.rt.texture }, uVP: { value: new THREE.Matrix4() }, uShut: { value: 1 } },
       vertexShader: "varying vec3 vP; uniform mat4 uVP; varying vec4 vR; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vR = uVP * vec4(vP, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }",
@@ -61,18 +62,18 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
   vec2 s = slope(vP.xz * 0.42, uTime * 1.1) * 0.085 * near + slope(vP.xz * 0.052, uTime * 0.35) * 0.030 / (1.0 + d * 0.0006); s *= gust;
   vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float c = max(dot(-v, n), 0.02); float F = 0.02 + 0.98 * pow(1.0 - c, 5.0); F *= mix(1.0, 0.74, smoothstep(200.0, 4000.0, d));
   vec3 r = reflect(v, n); r.y = abs(r.y) + 0.01; r = normalize(r); vec2 uv = vR.xy / vR.w * 0.5 + 0.5; uv += vec2(s.x * 0.35, abs(s.y) * 0.5 + 0.012 * gust);
-  vec4 m = texture2D(tRef, clamp(uv, 0.002, 0.998)); m += texture2D(tRef, clamp(uv + vec2(0.003, 0.012), 0.002, 0.998)); m += texture2D(tRef, clamp(uv + vec2(-0.003, 0.026), 0.002, 0.998)); m /= 3.0; vec3 ref = mix(clearSky(r), m.rgb, clamp(m.a, 0.0, 1.0));
-  vec3 deep = mix(vec3(0.010, 0.060, 0.085), vec3(0.018, 0.105, 0.125), gust * 0.5) * (uSunHue * uPower * (0.12 + uSun.y * 0.55) + uAir * 0.55);
+  vec4 m = texture2D(tRef, clamp(uv, 0.002, 0.998)); m += texture2D(tRef, clamp(uv + vec2(0.003, 0.012), 0.002, 0.998)); m += texture2D(tRef, clamp(uv + vec2(-0.003, 0.026), 0.002, 0.998)); m /= 3.0; vec3 ref = mix(clearSky(r), m.rgb, clamp(m.a, 0.0, 1.0));${L.rivers ? " ref *= mix(vec3(0.42, 0.50, 0.40), vec3(0.88, 0.94, 0.92), smoothstep(0.10, 0.55, r.y)); // trees and banks stand around a river" : ""}
+  vec3 deep = ${L.rivers ? "mix(vec3(0.050, 0.075, 0.048), vec3(0.070, 0.098, 0.066), gust * 0.5)" : "mix(vec3(0.010, 0.060, 0.085), vec3(0.018, 0.105, 0.125), gust * 0.5)"} * (uSunHue * uPower * (0.12 + uSun.y * 0.55) + uAir * 0.55);
   vec3 k = mix(deep, ref, F);
   vec3 hv = normalize(uSun - v); float rough = 0.0035 + 0.012 * smoothstep(100.0, 6000.0, d) * gust; vec3 gn = normalize(vec3(-s.x * 1.3, 1.0, -s.y * 1.3)); float nh = max(dot(gn, hv), 0.0); float gl = exp((nh * nh - 1.0) / (rough * nh * nh)) / (rough * 12.0); k += uSunHue * uPower * gl * 0.05 * (0.1 + F) * mix(1.0, 0.5 + 1.2 * step(0.72, h21(floor(vP.xz * 1.5) + floor(uTime * 7.0))), near);
   gl_FragColor = vec4(throughAir(k, way), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-}` })); q.position.y = LAKE; q.frustumCulled = false; q.renderOrder = 5; this.scene.add(q);
+}` })); q.position.y = L.rivers ? 0 : LAKE; q.frustumCulled = false; q.renderOrder = 5; this.scene.add(q);
   }
   reflect(cam, every = 1) {
     if (this.turn = ((this.turn ?? -1) + 1) % every) return;
-    if (cam.position.y < LAKE + 0.5) return; const m = this.mirror, r = this.r; m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    if (cam.position.y < LAKE + 0.5 || !L.mirror(this.s ?? 0)) return; const m = this.mirror, r = this.r; m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     _p.setFromMatrixPosition(cam.matrixWorld); _q.set(0, 0, -1).applyQuaternion(cam.quaternion).add(_p); _u.set(0, 1, 0).applyQuaternion(cam.quaternion); _p.y = 2 * LAKE - _p.y; _q.y = 2 * LAKE - _q.y; _u.y = -_u.y; _u.negate(); // looks up from under the water
     m.position.copy(_p); m.up.copy(_u); m.lookAt(_q); m.updateMatrixWorld(); m.matrixWorldInverse.copy(m.matrixWorld).invert(); this.lake.material.uniforms.uVP.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse);
     const env = this.scene.environment; this.mirrorScene.environment = env; this.mirrorLight ??= (() => { const l = new THREE.DirectionalLight(); this.mirrorScene.add(l, l.target); return l; })(); this.mirrorLight.color.copy(U.uSunHue.value); this.mirrorLight.intensity = S.uPower.value; this.mirrorLight.position.copy(U.uSun.value).multiplyScalar(100);
@@ -89,12 +90,12 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
       const make = (map, hue, edge) => outdoors(new THREE.MeshLambertMaterial({ map }), (s) => {
         s.uniforms.tD = { value: this.detail }; if (hue) { s.uniforms.tHue = { value: hue }; s.uniforms.tE = { value: edge }; }
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aH; attribute vec2 aN; varying vec3 vP; varying vec3 vW;").replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(vec3(aN.x, sqrt(max(0.05, 1.0 - dot(aN, aN))), aN.y));")
-          .replace("#include <begin_vertex>", `vec3 transformed = vec3(position.x, aH - position.y * 45.0, position.z); vP = transformed; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; if (vW.y < ${LAKE}.0) transformed.y -= distance(cameraPosition, vW) * 0.003;`).replace("#include <uv_vertex>", "#include <uv_vertex>\n vMapUv = position.xz / 1000.0 + 0.5;");
+          .replace("#include <begin_vertex>", `vec3 transformed = vec3(position.x, aH - position.y * 45.0, position.z); vP = transformed; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; if (vW.y < ${BED}.0) transformed.y -= distance(cameraPosition, vW) * 0.003;`).replace("#include <uv_vertex>", "#include <uv_vertex>\n vMapUv = position.xz / 1000.0 + 0.5;");
         s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_pars_fragment>", "#include <clipping_planes_pars_fragment>\nvarying vec3 vP; varying vec3 vW; uniform sampler2D tHue, tE;\n#define LAMPS\n" + (hue ? "#define CLEAN\n" : "") + GROUND).replace("#include <map_fragment>", `vec3 gc = texture2D(map, vMapUv).rgb; float gr = grassy(gc), pv = 1.0 - gr; gc = groundHue(gc);
           #ifdef CLEAN
           float fp = sqrt(length(dFdx(vP.xz)) * length(dFdy(vP.xz))), far = smoothstep(${this.low ? "0.8, 1.7" : "0.35, 0.85"}, fp); if (far < 1.0) { float pc; vec3 cc = cleanGround(vW.xz, texture2D(tHue, vMapUv).rgb, (texture2D(tE, vMapUv).r - 0.5) * 16.0, 0.0, pc); gc = mix(cc, gc, far); pv = mix(pc, pv, far); }
           #endif
-          if (vW.y < ${LAKE}.0 + 0.5) gc = mix(vec3(0.16, 0.15, 0.12) * (0.5 + texture2D(tD, vP.xz * 0.31).g), gc, smoothstep(${LAKE}.15, ${LAKE}.5, vW.y)); diffuseColor.rgb = gc; lamps = lampLight(vW, pv);`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamps * (diffuseColor.rgb + 0.02);");
+          if (vW.y < ${BED}.0 + 0.5) gc = mix(vec3(0.16, 0.15, 0.12) * (0.5 + texture2D(tD, vP.xz * 0.31).g), gc, smoothstep(${BED}.15, ${BED}.5, vW.y)); diffuseColor.rgb = gc; lamps = lampLight(vW, pv);`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamps * (diffuseColor.rgb + 0.02);");
       }, hue ? "ground" : "plain"); return { make }; })();
   }
   async open(q) {
@@ -117,19 +118,19 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
     G.traverse((m) => { m.updateMatrix(); m.matrixAutoUpdate = false; }); this.scene.add(G); this.tiles.set(t, o); this.cover(q, 255); this.trees.at.x = 1e9;
   }
   cover(q, v) {
-    const d = this.mask.image.data; d[(q.e - 2468) + (1185 - q.n) * 132] = v; this.mask.needsUpdate = true;
+    const d = this.mask.image.data; d[(q.e - L.farE) + (L.farN - 1 - q.n) * 132] = v; this.mask.needsUpdate = true;
     for (const m of this.far.children) { const [a, b, c, e] = m.userData.cells; let all = true; for (let r = c; r < e && all; r++) for (let k = a; k < b; k++) if (!d[r * 132 + k]) { all = false; break; } m.visible = !all; } // nothing to see under the near country
   }
   close(o) { this.scene.remove(o.G); this.cover(o, 0); o.gm.geometry.deleteAttribute("position"); o.gm.geometry.setIndex(null); o.gm.geometry.dispose(); for (const t of [o.map, ...o.more]) { t.image.close?.(); t.dispose(); } o.gm.material.dispose(); for (const m of [o.houses, o.vines]) m?.geometry.dispose(); o.houses?.material.dispose(); if (o.trees) { o.trees.geometry.dispose(); } }
   // Height of the ground or the water, or null where no tile is there yet.
   height(x, z) {
-    const w = this.beside(x, z); if (w) return Math.max(LAKE, w);
-    const o = this.tiles.get(`${Math.floor(x / KM) + 2516}-${Math.floor(-z / KM) + 1146}`); if (!o?.h) return null; const u = clamp((x - o.x + 500) / o.step, 0, o.n - 1.001), v = clamp((z - o.z + 500) / o.step, 0, o.n - 1.001), c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, h = o.h, i = r * o.n + c;
-    return Math.max(LAKE, o.h0 + (h[i] * (1 - a) + h[i + 1] * a) * (1 - b) + (h[i + o.n] * (1 - a) + h[i + o.n + 1] * a) * b);
+    const w = this.beside(x, z); if (w) return Math.max(BED, w);
+    const o = this.tiles.get(`${Math.floor(x / KM) + L.e0}-${Math.floor(-z / KM) + L.n0}`); if (!o?.h) return null; const u = clamp((x - o.x + 500) / o.step, 0, o.n - 1.001), v = clamp((z - o.z + 500) / o.step, 0, o.n - 1.001), c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, h = o.h, i = r * o.n + c;
+    return Math.max(BED, o.h0 + (h[i] * (1 - a) + h[i + 1] * a) * (1 - b) + (h[i + o.n] * (1 - a) + h[i + o.n + 1] * a) * b);
   }
-  roof(x, z) { const o = this.tiles.get(`${Math.floor(x / KM) + 2516}-${Math.floor(-z / KM) + 1146}`); return o?.top ? o.top[clamp(Math.floor((z - o.z + 500) / 10), 0, 99) * 100 + clamp(Math.floor((x - o.x + 500) / 10), 0, 99)] : 0; }
+  roof(x, z) { const o = this.tiles.get(`${Math.floor(x / KM) + L.e0}-${Math.floor(-z / KM) + L.n0}`); return o?.top ? o.top[clamp(Math.floor((z - o.z + 500) / 10), 0, 99) * 100 + clamp(Math.floor((x - o.x + 500) / 10), 0, 99)] : 0; }
   // The same from the finer strip, for places near where we are.
-  beside(x, z) { const { p, n, ds } = this.line, i0 = Math.max(0, (this.s ?? 0) / ds - 300 | 0), i1 = Math.min(n, i0 + 600); let b = 3600, k = -1; for (let i = i0; i < i1; i += 2) { const d = (p[i * 3] - x) ** 2 + (p[i * 3 + 2] - z) ** 2; if (d < b) { b = d; k = i; } } if (k < 0) return 0; const f = this.strip.frame(k * ds), dx = x - f[0], dz = z - f[2], o = dx * f[3] + dz * f[4], a = -dx * f[4] + dz * f[3]; return f[1] + this.strip.over(k * ds - dx * f[4] + dz * f[3], o); }
+  beside(x, z) { const { p, n, ds } = this.strip.line, i0 = Math.max(0, L.fwd(this.s ?? 0) / ds - 300 | 0), i1 = Math.min(n, i0 + 600); let b = 3600, k = -1; for (let i = i0; i < i1; i += 2) { const d = (p[i * 3] - x) ** 2 + (p[i * 3 + 2] - z) ** 2; if (d < b) { b = d; k = i; } } if (k < 0) return 0; const f = this.strip.frame(k * ds), dx = x - f[0], dz = z - f[2], o = dx * f[3] + dz * f[4], a = -dx * f[4] + dz * f[3]; return f[1] + this.strip.over(k * ds - dx * f[4] + dz * f[3], o); }
   // How much of the country round the eye is there, 0..1.
   ready(eye, r = 1500) { let a = 0, b = 0; for (const q of this.names) { if (Math.hypot(q.x - eye.x, q.z - eye.z) > r) continue; b++; if (this.tiles.get(q.t)?.G) a++; } return b ? a / b : 1; }
   nearTrees(d) { this.trees.near = d; this.trees.uNear.value = d; this.trees.at.x = 1e9; }
@@ -173,8 +174,12 @@ float box(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 l = smoothstep(a - w, a + w, p)
   else {
     float h1 = vHash, h2 = fract(vHash * 37.7), h3 = fract(vHash * 91.3), h4 = fract(vHash * 13.9);
     vec3 cream = mix(vec3(0.76, 0.70, 0.58), vec3(0.83, 0.81, 0.76), h2), warm = mix(vec3(0.80, 0.69, 0.52), vec3(0.76, 0.63, 0.55), h3), grey = mix(vec3(0.60, 0.59, 0.56), vec3(0.78, 0.78, 0.77), h2);
-    c = h1 < 0.55 ? cream : h1 < 0.78 ? warm : grey; if (vType > 2.5) c = h1 < 0.6 ? grey : mix(vec3(0.42, 0.46, 0.50), vec3(0.76, 0.76, 0.74), h3);
-    c = c * c * 0.92; vec2 p = vWall.xy, w = clamp(fwidth(p), 0.001, 0.6); float n = hh(floor(vP.xz * 0.4) + floor(vP.y)); c *= 0.94 + 0.09 * n; c *= mix(0.72, 1.0, smoothstep(-0.05, 0.35, p.y));
+    c = h1 < 0.55 ? cream : h1 < 0.78 ? warm : grey;${L.brick ? `
+    // the pink city: what the land register calls brick is brick, the rest is plaster in rose and sand, or concrete
+    float brick = step(h1, 0.4314); { vec3 b = mix(vec3(0.72, 0.46, 0.36), vec3(0.79, 0.57, 0.46), h2) * (0.94 + 0.10 * h3); c = h1 < 0.4314 ? b : h1 < 0.7451 ? (h3 < 0.45 ? mix(vec3(0.85, 0.74, 0.62), vec3(0.83, 0.68, 0.58), h2) : mix(vec3(0.86, 0.80, 0.70), vec3(0.88, 0.85, 0.79), h2)) : grey; }` : ""} if (vType > 2.5) c = h1 < 0.6 ? grey : mix(vec3(0.42, 0.46, 0.50), vec3(0.76, 0.76, 0.74), h3);
+    c = c * c * 0.92;${L.brick ? `
+    if (brick > 0.5 && vType < 2.5) { vec3 bn = normalize(cross(dFdx(vP), dFdy(vP))); vec2 bq = vec2(dot(vP.xz, vec2(-bn.z, bn.x)) / 0.40, vP.y / 0.095), bw = fwidth(bq); bq.x += 0.5 * mod(floor(bq.y), 2.0); float bk = smoothstep(0.6, 0.25, max(bw.x, bw.y)); vec2 bf = fract(bq); float joint = max(smoothstep(0.80 - bw.y, 0.84 + bw.y, bf.y), smoothstep(0.95 - bw.x, 0.97 + bw.x, bf.x)); c *= mix(1.0, 0.86 + 0.28 * hh(floor(bq)), bk); c = mix(c, vec3(0.55, 0.49, 0.42), joint * bk * 0.75); }` : ""}
+    vec2 p = vWall.xy, w = clamp(fwidth(p), 0.001, 0.6); float n = hh(floor(vP.xz * 0.4) + floor(vP.y)); c *= 0.94 + 0.09 * n; c *= mix(0.72, 1.0, smoothstep(-0.05, 0.35, p.y));
     if (vWall.x > -0.5 && p.y > 0.02) {
       vec2 id = floor(p), f = p - id; float top = step(id.y, vWall.z - 0.5), r = hh(id + vHash * 91.0), fade = smoothstep(0.55, 0.2, max(w.x, w.y)); float win = 0.0, frame = 0.0, shut = 0.0; vec2 a, b;
       if (vType < 1.5) { a = vec2(0.32, 0.34); b = vec2(0.68, 0.80); } else if (vType < 2.5) { a = h3 < 0.5 ? vec2(0.22, 0.30) : vec2(0.10, 0.36); b = h3 < 0.5 ? vec2(0.78, 0.82) : vec2(0.90, 0.84); } else { a = vec2(0.04, 0.58); b = vec2(0.96, 0.80); }

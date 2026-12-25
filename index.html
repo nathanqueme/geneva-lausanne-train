@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Genève – Lausanne</title>
-<meta name="description" content="Ride the RegioExpress along Lake Geneva in your browser: 60 km of real track, real houses and the real Alps.">
+<meta name="description" content="Ride a train in your browser, on real track past real houses: along Lake Geneva to Lausanne, or through Toulouse to Pibrac and Brax.">
 <meta name="theme-color" content="#0f1d29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,6 +16,7 @@
 <canvas id="view" aria-label="View from the train"></canvas>
 <div id="ui" class="intro">
   <section id="start">
+    <div class="ways"><nav class="lines" id="lines" aria-label="Which line"></nav><a class="swap" id="swap" href="#"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>Swap direction</a></div>
     <h1>Genève <span>–</span> Lausanne</h1>
     <p class="lead">60 km of real track, real houses and the real Alps</p>
     <div class="choose" id="start-views" role="group" aria-label="Where to sit"></div>
@@ -23,6 +24,7 @@
     <p class="credits">© swisstopo · © OpenStreetMap contributors, Overture Maps Foundation · Contains modified Copernicus Sentinel data 2025 · Terrain: Mapzen/AWS terrain tiles</p>
   </section>
 </div>
+<script type="module" src="/src/title.js"></script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ import { makeWay } from "./way.js";
 import { Ride } from "./ride.js";
 import { makeUI } from "./ui.js";
 import { makeSound } from "./sound.js";
+import { L } from "./lines.js";
 
 const ask = new URLSearchParams(location.search), touch = matchMedia("(pointer: coarse)").matches, low = ask.has("low") || (touch && !ask.has("high")), auto = !ask.has("steps"), board = document.getElementById("board");
 const canvas = document.getElementById("view"), r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: !auto });
@@ -22,8 +23,8 @@ const ride = new Ride(line), [train, way] = await Promise.all([makeTrain({ line,
 let view = ask.get("view") ?? "seat", time = ask.get("time") ?? "noon", now = 0; sky.set(time, true);
 if (ask.has("s")) { ride.s = +ask.get("s"); }
 const sound = makeSound(), ui = makeUI({ line, ride, sound, view, time, onView: (v) => { view = v; look.yaw = look.pitch = 0; cut = 1; }, onTime: (t) => { time = t; sky.set(t); }, onStart: () => { if (intro === null) return; intro = null; cut = 1; veil(1); const t0 = performance.now(), w = setInterval(() => { if ((world.ready(cam.position, 700) >= 1 && !world.strip.busy && performance.now() - t0 > 700) || performance.now() - t0 > 12000) { clearInterval(w); held = false; veil(0); } }, 100); held = auto; } });
-// Behind the title a train runs along the lake; whoever boards finds it in Genève.
-let intro = ask.has("s") ? null : 43900, held = false; const cloth = document.createElement("div"); cloth.style.cssText = "position:fixed;inset:0;background:#0f1d29;opacity:0;pointer-events:none;transition:opacity .45s;z-index:1"; canvas.after(cloth); const veil = (x) => { cloth.style.opacity = x; };
+// Behind the title a train runs along; whoever boards finds it at the first station.
+let intro = ask.has("s") ? null : L.intro[0], held = false; const cloth = document.createElement("div"); cloth.style.cssText = "position:fixed;inset:0;background:#0f1d29;opacity:0;pointer-events:none;transition:opacity .45s;z-index:1"; canvas.after(cloth); const veil = (x) => { cloth.style.opacity = x; };
 
 // Looking about: drag, wheel or two fingers.
 const look = { yaw: 0, pitch: 0, far: 1, y: 0, p: 0, f: 1 }, hold = new Map(); let cut = 1, gap = 0;
@@ -40,17 +41,17 @@ function aimCamera(dt, s, view) {
   const k = cut ? 1 : ease(9, dt); look.y = mix(look.y, look.yaw, k); look.p = mix(look.p, look.pitch, k); look.f = mix(look.f, look.far, k); const tall = innerHeight > innerWidth; let fov = 50;
   if (view === "seat" || view === "cab") {
     const p = view === "seat" ? train.seat : train.cab, at = p.at; at.updateWorldMatrix(true, false); eye.copy(p.eye); to.copy(p.look).sub(p.eye);
-    look.yaw = clamp(look.yaw, view === "seat" ? -1.35 : -1.6, view === "seat" ? 2.6 : 1.6); look.pitch = clamp(look.pitch, -0.8, 0.7);
+    look.yaw = view !== "seat" ? clamp(look.yaw, -1.6, 1.6) : L.back ? clamp(look.yaw, -2.6, 1.35) : clamp(look.yaw, -1.35, 2.6); look.pitch = clamp(look.pitch, -0.8, 0.7);
     const yaw = Math.atan2(to.x, to.z) + look.y, pit = Math.asin(to.y / to.length()) + look.p; to.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)).add(eye);
     const v = clamp(ride.v / 40), t = now; eye.x += Math.sin(t * 5.1) * 0.0016 * v; eye.y += (Math.sin(t * 7.3) + Math.sin(t * 11.9) * 0.5) * 0.0016 * v; eye.applyMatrix4(at.matrixWorld); to.applyMatrix4(at.matrixWorld);
     cam.up.setFromMatrixColumn(at.matrixWorld, 1); fov = clamp((view === "seat" ? 56 : 54) * look.f, 24, 80) * (tall ? 1.25 : 1);
   } else {
     const mid = s - train.length * (view === "chase" ? 0.22 : 0.3); line.pos(mid, a); line.dir(mid, f); look.pitch = clamp(look.pitch, view === "chase" ? -0.12 : -0.35, 1.15);
     // Outside we see the train against the lake; from the air, the shore as well.
-    const base = view === "chase" ? [2.55, 0.17, 54] : [2.55, 0.30, 330], yaw = Math.atan2(f.x, f.z) + base[0] - look.y + (view === "fly" ? Math.sin(now * 0.02) * 0.5 : Math.sin(now * 0.03) * 0.22), pit = base[1] + look.p + (tall && view === "chase" ? 0.1 : 0), d = base[2] * look.f * (tall ? 1.25 : 1) * (intro === null ? 1 : 0.62);
+    const base = view === "chase" ? [2.55 * L.side, 0.17, 54] : [2.55 * L.side, 0.30, 330], yaw = Math.atan2(f.x, f.z) + base[0] - look.y + (view === "fly" ? Math.sin(now * 0.02) * 0.5 : Math.sin(now * 0.03) * 0.22), pit = base[1] + look.p + (tall && view === "chase" ? 0.1 : 0), d = base[2] * look.f * (tall ? 1.25 : 1) * (intro === null ? 1 : 0.62);
     b.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)); eye.copy(a).addScaledVector(b, d); to.copy(a); to.y += view === "chase" ? 5 : 0;
     const g0 = world.height(eye.x, eye.z); let g = g0; if (g !== null) for (let t = 0.3; t <= 1.04; t += 0.07) { const h = world.roof(mix(to.x, eye.x, t), mix(to.z, eye.z, t)); if (h) g = Math.max(g, Math.min(g0 + 55, to.y + (h + 2 - to.y) / Math.min(t, 1))); }
-     floor = cut ? g ?? 372 : mix(floor, g ?? floor, ease(2.5, dt)); eye.y = Math.max(eye.y, floor + 2.2, (g0 ?? 372) + 1.2); cam.up.copy(UP); fov = tall ? 58 : 42;
+     floor = cut ? g ?? L.mid : mix(floor, g ?? floor, ease(2.5, dt)); eye.y = Math.max(eye.y, floor + 2.2, (g0 ?? L.mid) + 1.2); cam.up.copy(UP); fov = tall ? 58 : 42;
   }
   cam.position.copy(eye); cam.lookAt(to); if (Math.abs(cam.fov - fov) > 0.01) cam.fov = fov; cut = 0;
 }
@@ -60,7 +61,7 @@ function draw() {
 }
 const pad = (x) => String(Math.floor(x)).padStart(2, "0"), dir = new THREE.Vector3(); let drawn = view;
 function step(dt) {
-  now += dt; U.uTime.value = now; if (!held) ride.update(dt); if (intro !== null) intro = intro > 47000 ? 43900 : intro + dt * 24; const at = intro ?? ride.s, v = intro === null ? ride.v : 24, seen = intro === null ? view : "fly"; drawn = seen; const stop = ride.stops[ride.next], clock = `${pad(ride.clock / 3600 % 24)}:${pad(ride.clock / 60 % 60)}`, night = U.uNight.value;
+  now += dt; U.uTime.value = now; if (!held) ride.update(dt); if (intro !== null) intro = intro > L.intro[1] ? L.intro[0] : intro + dt * 24; const at = intro ?? ride.s, v = intro === null ? ride.v : 24, seen = intro === null ? view : "fly"; drawn = seen; const stop = ride.stops[ride.next], clock = `${pad(ride.clock / 3600 % 24)}:${pad(ride.clock / 60 % 60)}`, night = U.uNight.value;
   train.update(at, v, dt, { doors: intro === null ? ride.doors : 0, side: ride.side, view: seen, night, next: stop?.name ?? "", time: clock }); aimCamera(dt, at, seen); cam.getWorldDirection(dir);
   world.update(cam.position, dir, at, seen === "chase" ? { a: cam.position, b: to } : null); way.update(cam.position, at, v, dt, { night, clock: ride.clock }); sky.update(dt, a.copy(cam.position).addScaledVector(b.copy(dir).setY(0).normalize(), low ? 45 : 95), low ? 85 : 150);
   ui.update(dt, { s: ride.s, view }); sound.update(ride, dt, view);

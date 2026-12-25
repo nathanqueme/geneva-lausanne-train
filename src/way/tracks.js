@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { clamp, mix, smooth, rnd } from "../core.js";
 import { Build } from "./geo.js";
+import { L as WHERE } from "../lines.js";
 
 export const PART = 275, SPAN = 55;
 
@@ -48,12 +49,12 @@ export class Tracks {
       for (let i = 0; i < n; i++) P[i * 3 + 1] = y[i];
       this.all.push(t);
     }
-    // In Lausanne our train ends between two through tracks: the one on the left makes room for the platform.
-    const last = line.stations.at(-1); this.gap = [last.at - 185, last.at + 290];
+    // In Lausanne our train stands between two through tracks: the one on the left makes room for the platform.
+    const end = line.stations.find((q) => q.name === WHERE.gap)?.at; this.gap = end === undefined ? [1e9, 1e9] : WHERE.back ? [end - 290, end + 185] : [end - 185, end + 290];
     for (const t of this.all) if (!t.own) for (const u of this.trim(t)) share(this.parts, u, this.count); else share(this.parts, t, this.count);
   }
   trim(t) {
-    const [a, b] = this.gap, off = (i) => t.s[i] > a && t.s[i] < b && t.x[i] > 0.8 && t.x[i] < 6.2, out = [];
+    const [a, b] = this.gap, off = (i) => t.s[i] > a && t.s[i] < b && t.x[i] * WHERE.side > 0.8 && t.x[i] * WHERE.side < 6.2, out = [];
     let i = 0; if (!t.s.some((_, k) => off(k))) return [t];
     while (i < t.n) { while (i < t.n && off(i)) i++; let j = i; while (j < t.n && !off(j)) j++; if (j - i > 1) out.push({ ...t, p: t.p.slice(i * 3, j * 3), s: t.s.slice(i, j), x: t.x.slice(i, j), n: j - i, stopA: i > 0, stopB: j < t.n }); i = j; }
     return out;
@@ -70,7 +71,7 @@ export class Tracks {
   // Lowers the strip of ground beside our line (heights over our rail, a row every 4 m, `cols` across 128 m) under all tracks and platforms.
   sink(h, stations, cols = 43, step = 4, half = 64) {
     const rows = h.length / cols, w = half * 2 / (cols - 1), rail = (s) => { const q = clamp(s / this.line.ds, 0, this.line.n - 1.001), i = Math.floor(q); return mix(this.line.p[i * 3 + 1], this.line.p[i * 3 + 4], q - i); };
-    const low = (s, a, b, top) => { for (let r = Math.max(0, Math.ceil(s / step - 1)); r <= Math.min(rows - 1, s / step + 1); r++) for (let c = Math.max(0, Math.ceil((a + half) / w)); c <= Math.min(cols - 1, (b + half) / w); c++) if (h[r * cols + c] > top) h[r * cols + c] = top; };
+    const low = (s, a, b, top) => { if (WHERE.back) { s = this.line.length - s; [a, b] = [-b, -a]; } for (let r = Math.max(0, Math.ceil(s / step - 1)); r <= Math.min(rows - 1, s / step + 1); r++) for (let c = Math.max(0, Math.ceil((a + half) / w)); c <= Math.min(cols - 1, (b + half) / w); c++) if (h[r * cols + c] > top) h[r * cols + c] = top; };
     for (const t of this.all) { if (t.own || t.bridge) continue; for (let i = 0; i + 1 < t.n; i++) { const m = Math.ceil(Math.abs(t.s[i + 1] - t.s[i]) / 2) + 1; for (let j = 0; j <= m; j++) { const s = mix(t.s[i], t.s[i + 1], j / m), x = mix(t.x[i], t.x[i + 1], j / m); if (Math.abs(x) > half + 4 || s < 0 || s > this.line.length) continue; const y = mix(t.p[i * 3 + 1], t.p[i * 3 + 4], j / m) - rail(s); if (y > -4 && y < 4) low(s, x - 4.8, x + 4.8, y - 0.78); } } }
     for (let k = 0; k < stations.reach.length; k++) for (const r of stations.get(k).runs) for (const q of r.sec) low(q.s, q.a - 1, q.b + 1, 0.2);
   }

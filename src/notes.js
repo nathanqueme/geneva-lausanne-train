@@ -1,7 +1,7 @@
 // What passes outside. `at`: metres along the line where to look; `side`: worked out from the map, not from memory
 // ("" = the line itself). Where a clear view exists from the train, `at` was put there.
 const N = (at, side, title, text) => ({ at, side, title, text });
-export const NOTES = [
+export const GENEVA = [
   N(640, "right", "The Jet d’eau", "Every second it throws 500 litres of lake water 140 metres high. The first one, in 1886, was only a safety valve of the city’s waterworks."),
   N(2150, "left", "Palais des Nations", "Begun in 1929 for the League of Nations, it is now the largest United Nations centre after New York. It stands in the Ariana Park, right beside the tracks."),
   N(3060, "left", "Château de Pregny", "Behind the trees is the house Adolphe de Rothschild built above the lake around 1858."),
@@ -24,7 +24,7 @@ export const NOTES = [
   N(35370, "left", "Signal de Bougy, 707 m", "From the top of this hill you see the whole basin of the lake and the Alps behind it. There is a large park up there, open to all."),
   N(38350, "right", "Château d’Allaman", "Burnt by Bernese troops in 1530 and then rebuilt. It still has its own vineyard, and Voltaire and Franz Liszt are among its past guests."),
   N(39400, "left", "Aubonne", "The round tower belongs to the castle. Jean-Baptiste Tavernier, who had travelled to Persia and India to trade in gems, bought it in 1670 and rebuilt the top of the tower."),
-  N(41700, "right", "Dents du Midi", "The jagged row far ahead has seven summits, all above 3,000 metres. The highest, the Haute Cime, reaches 3,257 metres."),
+  N(41700, "right", "Dents du Midi", "The jagged row beyond the end of the lake has seven summits, all above 3,000 metres. The highest, the Haute Cime, reaches 3,257 metres."),
   N(43520, "right", "St-Prex", "A medieval village on a point in the lake, still entered through its old clock tower gate. It won the Wakker Prize for its care of old buildings in 1973."),
   N(45600, "left", "Audrey Hepburn’s village", "She lived in Tolochenaz from 1963 until she died in 1993, in an old farmhouse called La Paisible, “the peaceful one”. She is buried in the village."),
   N(46970, "left", "Paderewski at Riond-Bosson", "Ignacy Jan Paderewski, the pianist who became prime minister of Poland, lived on this estate from 1897 to 1940."),
@@ -35,4 +35,27 @@ export const NOTES = [
   N(56500, "right", "EPFL", "Down towards the lake is the campus of the federal institute of technology. Its Rolex Learning Center, by the Japanese architects SANAA, has been one great rolling floor since 2010."),
   N(58120, "right", "The Olympic capital", "The International Olympic Committee has been in Lausanne since 1915. Its seat is at Vidy, by the lake."),
   N(59550, "left", "Lausanne Cathedral", "Consecrated in 1275. Every night from ten to two, a watchman still calls the hours from the tower."),
+];
+// Toulouse – Pibrac – Brax.
+export const TOULOUSE = [
+  N(640, "right", "Matabiau station", "Marius Toudoire, who also drew the Gare de Lyon in Paris, built it between 1903 and 1905. Its pale front carries the coats of arms of 26 cities that trains went to from here."),
+  N(1250, "right", "The pink city", "Toulouse is built of brick, because there is clay all around and hardly any stone. For a long time most of it was hidden under white plaster; since the 20th century it shows its colour again."),
+  N(2130, "right", "Canal du Midi", "Behind the houses runs Pierre-Paul Riquet’s canal from the Garonne towards the Mediterranean. Work began in 1667 and boats first used it in May 1681, seven months after he had died. It is a World Heritage site."),
+  N(2660, "right", "Musée Georges Labit", "A traveller of the 1890s had this Moorish villa built for all he brought home from Asia and Egypt. It is still a museum, in a garden right beside the line."),
+  N(4900, "right", "Stadium de Toulouse", "It stands on an island in the Garonne, beyond the towers of Empalot. It was meant for the football World Cup of 1938 but was not ready in time; in 1998 six World Cup matches were played there."),
+  N(5880, "", "Across the Garonne", "The river comes down from the Spanish side of the Pyrenees and reaches the Atlantic beyond Bordeaux. Here it splits around the long Île du Ramier."),
+  N(6420, "left", "The Oncopole", "A cancer hospital and research campus, opened in 2014. Until the explosion of 21 September 2001 the AZF chemical works stood on this side of the city."),
+  N(6900, "left", "The Pyrenees", "On clear days, mostly in winter or when the wind turns south, the whole chain stands on the horizon, some 80 to 110 km away. Fly up to see it well."),
+  N(8450, "right", "Basilica of Saint-Sernin", "The octagonal tower over the old town belongs to one of the largest Romanesque churches there are. Pilgrims to Santiago de Compostela stopped here."),
+  N(10420, "left", "Hippodrome de la Cépière", "The city’s race course, for flat racing, trotting and jumping, lies just behind the houses."),
+  N(10700, "right", "Le Zénith and la Cartoucherie", "The concert hall and the new quarter behind it stand on the grounds of an old cartridge factory. Its last great halls now hold restaurants and a climbing centre."),
+  N(11180, "", "Le TOEC", "This little stop is named after a sports club. In 1938 the World Cup matches of Toulouse were played on the club’s ground, because the big stadium was still a building site."),
+  N(13560, "right", "Saint-Martin-du-Touch", "Behind this village by the little river Touch stand the great halls of Airbus. The wings, tails and bodies come from all over Europe and are joined in Toulouse."),
+  N(14500, "right", "2 March 1969", "From the long runway behind these houses, Concorde took off for the first time, with André Turcat at the controls. The flight lasted less than half an hour."),
+  N(16500, "", "Colomiers", "With about 40,000 people it is the second largest town of the Haute-Garonne, after Toulouse itself. Here the line runs on a higher terrace of the Garonne than in the city."),
+  N(20600, "right", "The Aussonnelle", "Town and country meet here. Fields and rows of trees follow the small river Aussonnelle."),
+  N(22700, "left", "Château de Pibrac", "A red-brick Renaissance castle of 1540. Guy du Faur de Pibrac, a diplomat who lived here, wrote moral quatrains that Montaigne praised."),
+  N(23050, "left", "Basilica of Sainte-Germaine", "The large church above the village, begun in 1901, holds the relics of Germaine Cousin, a poor shepherdess of the 16th century who became the saint of Pibrac."),
+  N(24500, "right", "The forest of Bouconne", "Beyond the trees begins the largest wood near Toulouse: some 2,000 hectares of oak, pine and chestnut on the high terraces of the Garonne."),
+  N(26380, "right", "Château de Brax", "A castle with four round towers and mock battlements of brick, begun in the Middle Ages and turned into a country house in the Renaissance. Henri IV is said to have stayed here."),
 ];

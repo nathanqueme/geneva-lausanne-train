@@ -19,7 +19,10 @@ if __name__=='__main__':
     from scipy.signal import medfilt
     # bridges: ground falls away below the track; take an upper envelope over 60 m
     from scipy.ndimage import maximum_filter1d as mx, minimum_filter1d as mn
-    env=mn(mx(h,41),41); z=gf(medfilt(env,41),24,mode='nearest'); print('grade max %',100*np.abs(np.diff(z)/ds).max(),'env-h',np.percentile(env-h,[50,90,99,100]),'z-h',np.percentile(z-h,[0,1,5,50,95,99,100]))
+    bad=np.zeros(len(h),bool)
+    for a,b in GAPS: bad|=(S>=a)&(S<=b)
+    h0=h; h=np.interp(S,S[~bad],h[~bad])
+    env=h if GAPS else mn(mx(h,41),41); z=gf(medfilt(env,9 if GAPS else 41),12 if GAPS else 24,mode='nearest'); print('grade max %',100*np.abs(np.diff(z)/ds).max(),'env-h',np.percentile(env-h,[50,90,99,100]),'z-h',np.percentile(z-h,[0,1,5,50,95,99,100]))
     np.save(G+'line.npy',np.c_[q,z])
-    for n,lo,la in [('Genève',6.1426,46.2102),('Coppet',6.1879,46.3173),('Nyon',6.236,46.3843),('Gland',6.2691,46.42),('Rolle',6.3364,46.4628),('Allaman',6.3997,46.4758),('Morges',6.494,46.5111),('Renens',6.5789,46.537),('Lausanne',6.6292,46.517)]:
+    for n,lo,la in STOPS:
         x=en([[lo,la]])[0]; d=np.hypot(*(q-x).T); i=d.argmin(); print(n,'km',round(S[i]/1000,2),'off',round(d[i],1),'h',round(z[i],1))

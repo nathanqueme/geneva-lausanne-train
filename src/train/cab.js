@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { clamp, mix, smooth } from "../core.js";
 import { Kit, place, box, rod, soft, limb, roundRect, plate, canvas, picture, trim } from "./paint.js";
 import { NOSE } from "./body.js";
+import { L as WHERE } from "../lines.js";
 
-const TOP = 200; // km/h at the end of the dial
+const TOP = WHERE.train.deck > 1 ? 200 : 160; // km/h at the end of the dial
 export function makeCab(inside) {
   const at = new THREE.Group(); at.matrixAutoUpdate = false; at.visible = false; inside.add(at);
   const k = new Kit(), D = { hex: 0x24282c, rough: .75 }, P = { hex: 0x3a4046, rough: .7 }, B = { hex: 0x121416, rough: .6 }, both = (f) => { f(1); f(-1); };
@@ -49,8 +50,8 @@ export function makeCab(inside) {
   function draw(v, o) {
     const g = cv.getContext("2d"), F = (n, b = "") => `${b} ${n}px Arial, Helvetica, sans-serif`, kmh = v * 3.6; g.fillStyle = "#0b1016"; g.fillRect(0, 0, 1536, 384); g.textBaseline = "middle";
     // left: line and state of the train
-    g.textAlign = "left"; g.fillStyle = "#8fa3b8"; g.font = F(26); g.fillText("RE33", 30, 40); g.fillStyle = "#fff"; g.font = F(26, "bold"); g.fillText("Genève – Lausanne", 112, 40);
-    g.fillStyle = "#8fa3b8"; g.font = F(24); g.fillText("Prochain arrêt", 30, 108); g.fillStyle = "#ffd166"; g.font = F(46, "bold"); g.fillText(o.next || "–", 30, 156); g.fillStyle = "#8fa3b8"; g.font = F(24); g.fillText("Heure", 30, 232); g.fillStyle = "#fff"; g.font = F(60, "bold"); g.fillText(o.time || "", 30, 286);
+    g.textAlign = "left"; g.fillStyle = "#8fa3b8"; g.font = F(26); g.fillText(WHERE.train.name, 30, 40); g.fillStyle = "#fff"; g.font = F(26, "bold"); g.fillText(WHERE.train.title, 112, 40);
+    g.fillStyle = "#8fa3b8"; g.font = F(24); g.fillText("Prochain arrêt", 30, 108); g.fillStyle = "#ffd166"; g.font = F(46, "bold"); { let z = 46; while (g.measureText(o.next).width > 440 && z > 22) g.font = F(z -= 2, "bold"); } g.fillText(o.next || "–", 30, 156); g.fillStyle = "#8fa3b8"; g.font = F(24); g.fillText("Heure", 30, 232); g.fillStyle = "#fff"; g.font = F(60, "bold"); g.fillText(o.time || "", 30, 286);
     g.strokeStyle = "#2b3a49"; g.lineWidth = 2; for (const y of [72, 200, 336]) { g.beginPath(); g.moveTo(30, y); g.lineTo(482, y); g.stroke(); }
     // middle: speed
     const cx = 768, cy = 206, R = 158, an = (q) => (135 + 270 * clamp(q / TOP)) * Math.PI / 180; g.lineCap = "butt"; g.strokeStyle = "#26323e"; g.lineWidth = 14; g.beginPath(); g.arc(cx, cy, R, an(0), an(TOP)); g.stroke(); g.strokeStyle = "#e9eef2"; g.lineWidth = 14; g.beginPath(); g.arc(cx, cy, R, an(0), an(kmh)); g.stroke();
@@ -59,7 +60,7 @@ export function makeCab(inside) {
     // right: pull and brake, voltage, doors
     const bar = (x, t, val, hex) => { g.fillStyle = "#8fa3b8"; g.font = F(22); g.textAlign = "center"; g.fillText(t, x + 32, 40); g.fillStyle = "#1a242e"; g.fillRect(x, 66, 64, 250); g.fillStyle = hex; g.fillRect(x, 316 - 250 * val, 64, 250 * val); g.strokeStyle = "#51606e"; g.lineWidth = 2; g.strokeRect(x, 66, 64, 250); for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(x + 64, 66 + i * 50); g.lineTo(x + 76, 66 + i * 50); g.stroke(); } };
     bar(1070, "Traction", clamp(pull), "#38b36a"); bar(1190, "Frein", clamp(-pull), "#e09a2b"); g.textAlign = "left"; const row = (y, t, w, hex) => { g.fillStyle = "#8fa3b8"; g.font = F(22); g.fillText(t, 1310, y); g.fillStyle = hex; g.font = F(32, "bold"); g.fillText(w, 1310, y + 36); };
-    row(54, "Ligne", "15.2 kV", "#fff"); row(142, "Portes", o.doors > .01 ? "ouvertes" : "fermées", o.doors > .01 ? "#ffd166" : "#5fd08a"); row(230, "Phares", o.night > .15 ? "allumés" : "jour", "#fff"); tex.needsUpdate = true;
+    row(54, WHERE.train.deck > 1 ? "Ligne" : "Moteur", WHERE.train.volts, "#fff"); row(142, "Portes", o.doors > .01 ? "ouvertes" : "fermées", o.doors > .01 ? "#ffd166" : "#5fd08a"); row(230, "Phares", o.night > .15 ? "allumés" : "jour", "#fff"); tex.needsUpdate = true;
   }
   const lamp = new THREE.HemisphereLight(0xe8eef4, 0x3a3f44, .5); at.add(lamp);
   return {

@@ -1,11 +1,12 @@
 // How the train runs: traction, brakes, speed limits, stops and doors. No three.js in here, it also runs in node.
 // While the train stands at a stop, `next` is that stop; when it leaves, `next` moves on to the following one.
-// Doors: the side of the platform next to our track, measured in platforms.bin (Lausanne is the only one on the left).
+// Doors: the side of the platform next to our track, measured in platforms.bin.
 // More than the contract: `at` of a stop is where the train's middle halts; `limit(s)` allowed speed in m/s;
 // `accel` in m/s² (for the sound); `toNext` metres to go; `side` = where the doors open at `next`; `eta(i)` seconds until stop i; `wait` seconds until the doors
 // close (Infinity before boarding: call `board()`); `events` = the last thing that happened, one of
 // "chime" "close" "leave" "soon" "arrive" "open" "end", with `eventId` counting up.
-const STOPS = { "Genève": "right", Coppet: "right", Nyon: "right", Gland: "right", Rolle: "right", Allaman: "right", Morges: "right", Renens: "right", Lausanne: "left" };
+import { L as WHERE } from "./lines.js";
+const STOPS = WHERE.stops;
 const KMH = 1 / 3.6, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const PULL = 0.9, BRAKE = 0.75, SLOW = 0.55, JERK = 0.6, DWELL = 35, FIRST = 40, STEP = 1 / 50, GRID = 5;
 // The end of a stop is soft: the brake eases off at a constant jerk.
@@ -14,7 +15,7 @@ const vStop = (d) => d <= 0 ? 0 : d < D1 ? 0.5 * JERK * Math.cbrt(6 * d / JERK) 
 
 export class Ride {
   constructor(line) {
-    this.line = line; this._train = 150; this.fast = 1; this.start = 8 * 3600 + 12 * 60;
+    this.line = line; this._train = 150; this.fast = 1; this.start = WHERE.start;
     this.places = Object.keys(STOPS).map((name) => line.stations.find((q) => q.name === name)).filter(Boolean);
     this.setLimits(); this.restart(); this.plan();
   }
@@ -27,11 +28,11 @@ export class Ride {
   // Speed allowed at every 5 m: the line's own limit, less in curves, and less in time for the next lower one.
   setLimits() {
     const { p, n, ds, length } = this.line, m = Math.ceil(length / GRID) + 1, raw = new Float32Array(m), at = (name) => this.places.find((q) => q.name === name)?.at ?? 0;
-    const turn = (i, k) => Math.atan2(p[k * 3] - p[i * 3], p[k * 3 + 2] - p[i * 3 + 2]), w = Math.round(130 / ds), coppet = at("Coppet"), morges = at("Morges"), end = at("Lausanne");
+    const turn = (i, k) => Math.atan2(p[k * 3] - p[i * 3], p[k * 3 + 2] - p[i * 3 + 2]), w = Math.round(130 / ds), end = this.places.at(-1).at;
     for (let j = 0; j < m; j++) {
       const s = j * GRID, i = clamp(Math.round(s / ds), 0, n - 1), a = Math.max(0, i - w), b = Math.min(n - 1, i + w);
       let d = i > a && b > i ? turn(i, b) - turn(a, i) : 0; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-      const curve = Math.sqrt(1.05 / Math.max(d / ((b - a) * ds / 2), 1e-6)), own = s < 700 ? 60 : s < 1500 ? 95 : s > end - 900 ? 60 : s > end - 2200 ? 95 : s > coppet && s < morges ? 160 : 140;
+      const curve = Math.sqrt(1.05 / Math.max(d / ((b - a) * ds / 2), 1e-6)), own = WHERE.speed(s, at, end);
       raw[j] = Math.min(own, curve * 3.6);
     }
     // Limits come in steps of 5 km/h, hold for a while, and count until the last car is through.

@@ -1,10 +1,10 @@
 """A sharp picture of the ground (25 cm) and its exact height, 64 m to each side of the line, unrolled along it."""
 import sys,os,json,gzip; sys.path.insert(0,os.path.dirname(__file__))
-import numpy as np,rasterio; from lib import G; from rail import H; from PIL import Image
+import numpy as np,rasterio; from lib import G,DATA,MID,LINE; from rail import H; from PIL import Image
 from rasterio.enums import Resampling; from concurrent.futures import ThreadPoolExecutor; from multiprocessing import Pool
 from scipy.ndimage import map_coordinates
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_MAX_RETRY='5',GDAL_HTTP_RETRY_DELAY='1',CURL_CA_BUNDLE='/root/.ccr/ca-bundle.crt')
-O=os.path.dirname(__file__)+'/../public/data/'; L=np.load(G+'line.npy'); ds=5.; S=np.arange(len(L))*ds; END=S[-1]; C=256.; N=int(np.ceil(END/C))
+O=DATA; L=np.load(G+'line.npy'); ds=5.; S=np.arange(len(L))*ds; END=S[-1]; C=256.; N=int(np.ceil(END/C))
 def frame(s):
     p=np.c_[np.interp(s,S,L[:,0]),np.interp(s,S,L[:,1])]; a=np.c_[np.interp(s-6,S,L[:,0]),np.interp(s-6,S,L[:,1])]; b=np.c_[np.interp(s+6,S,L[:,0]),np.interp(s+6,S,L[:,1])]; d=b-a; d/=np.hypot(*d.T)[:,None]+1e-9; return p,d,np.interp(s,S,L[:,2])
 def places(s,o): # o > 0 to the left
@@ -12,7 +12,7 @@ def places(s,o): # o > 0 to the left
 def ex(k): i=np.arange(1024); return places(np.minimum(k*C+(i+.5)*.25,END),(np.arange(512)+.5)*.25-64)
 def tiles():
     e,n,_=places(np.arange(0,END,10),np.arange(-64,65,8.)); return sorted(set(zip((e//1000).astype(int).ravel(),(n//1000).astype(int).ravel())))
-I=json.load(open(G+'swissimage-dop10.json'))
+I=json.load(open(G+'swissimage-dop10.json')) if LINE=='geneva' else {}
 def get(t):
     o=G+f'img0/{t[0]}-{t[1]}.npy'
     if os.path.exists(o): return 1
@@ -32,7 +32,7 @@ def cut(k):
     Image.fromarray(out.transpose(1,0,2)).save(O+f's/{k}.webp',quality=52,method=5); return os.path.getsize(O+f's/{k}.webp') # x: along, y: from right to left
 def heights():
     s=np.minimum(np.arange(0,N*C+1,4.),END); o=np.linspace(-64,64,43); e,n,z=places(s,o); h=H(e.ravel(),n.ravel()).reshape(e.shape); 
-    from scipy.ndimage import gaussian_filter; h=np.where(np.isnan(h),372,h); h=gaussian_filter(h,.55); a=np.abs(o)[None]; lim=z[:,None]-.75+np.maximum(0,a-7)*.9; h=np.where((a<30)&(np.abs(h-z[:,None])<9),np.minimum(h,lim),h)
+    from scipy.ndimage import gaussian_filter; h=np.where(np.isnan(h),MID,h); h=gaussian_filter(h,.55); a=np.abs(o)[None]; lim=z[:,None]-.75+np.maximum(0,a-7)*.9; h=np.where((a<30)&(np.abs(h-z[:,None])<(9 if LINE=='geneva' else 25)),np.minimum(h,lim),h)
     q=np.round((h-z[:,None])*50).astype('<i2'); b=gzip.compress(np.diff(q,axis=0,prepend=np.zeros((1,43),'<i2')).astype('<i2').tobytes(),9); open(O+'strip.bin','wb').write(b); print('heights',q.shape,len(b)//1000,'KB')
 if __name__=='__main__':
     os.makedirs(G+'img0',exist_ok=True); os.makedirs(O+'s',exist_ok=True); w=sys.argv[1]

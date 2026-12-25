@@ -1,13 +1,16 @@
 // The outside of the train: bodies, noses, bogies, doors, glass and signs. All in the frame of a car: +z ahead, +x left, y above the rail.
 import * as THREE from "three";
 import { outdoors, clamp, mix, rnd } from "../core.js";
+import { L as WHERE } from "../lines.js";
 import { Kit, place, box, rod, soft, limb, roundRect, plate, canvas, picture } from "./paint.js";
 
-export const PITCH = 25, HALF = 12.2, BOGIE = 8.6, DOOR = 5.9, FLOOR = 2.5, SALOON = 7.8, NOSE = 11.2;
-export const PAINT = { white: 0xe9ebec, red: 0xbf0f1b, dark: 0x33383e, roof: 0xa3a9ae, well: 0x595f65, seal: 0x0b0c0e };
-const DW = 0.66, BO = 1.78, TOP = 4.62;
+export const PITCH = 25, HALF = 12.2, BOGIE = 8.6, DOOR = 5.9, FLOOR = WHERE.train.deck > 1 ? 2.5 : 1.1, SALOON = 7.8, NOSE = 11.2;
+// Two kinds of train: the double-deck one, and a lower one with a single deck, in the red and gold of Occitanie.
+const LOW = WHERE.train.deck < 2, T = WHERE.train;
+export const PAINT = { white: 0xe9ebec, red: LOW ? 0xb8141f : 0xbf0f1b, gold: 0xf2b41c, dark: 0x33383e, roof: 0xa3a9ae, well: 0x595f65, seal: 0x0b0c0e };
+const DW = 0.66, BO = 1.78, TOP = LOW ? 3.90 : 4.62, DY = TOP - 4.62;
 // Half of the cross-section, from the skirt to the middle of the roof; the second one is the low part of the roof with the equipment.
-const SIDE = [[1.345, .30], [1.38, .40], [1.40, .54], [1.40, .98], [1.40, 2.60], [1.40, 3.0], [1.396, 3.10], [1.32, 4.06], [1.295, 4.18], [1.235, 4.30], [1.13, 4.41], [.97, 4.50], [.75, 4.565], [.4, 4.608], [0, TOP]];
+const SIDE = LOW ? [[1.345, .30], [1.38, .40], [1.40, .54], [1.40, .98], [1.40, 2.60], [1.40, 2.9], [1.396, 3.0], [1.36, 3.15], [1.31, 3.30], [1.23, 3.45], [1.10, 3.60], [.92, 3.73], [.68, 3.83], [.36, 3.885], [0, TOP]] : [[1.345, .30], [1.38, .40], [1.40, .54], [1.40, .98], [1.40, 2.60], [1.40, 3.0], [1.396, 3.10], [1.32, 4.06], [1.295, 4.18], [1.235, 4.30], [1.13, 4.41], [.97, 4.50], [.75, 4.565], [.4, 4.608], [0, TOP]];
 const WELL = SIDE.map((p, i) => i < 8 ? p : [[1.305, 4.13], [1.27, 4.155], [1.22, 4.13], [1.20, 3.80], [.75, 3.79], [.4, 3.79], [0, 3.79]][i - 8]);
 export const xAt = (y, P = SIDE) => { for (let i = 1; i < P.length; i++) if (y <= P[i][1]) return mix(P[i - 1][0], P[i][0], (y - P[i - 1][1]) / (P[i][1] - P[i - 1][1])); return 0; };
 const TILT = Math.atan2(1.396 - 1.32, 0.96);
@@ -43,7 +46,7 @@ function step(kit, z, dir, o) { for (let i = 7; i < SIDE.length - 1; i++) for (c
 function wall(kit, P, z, dir, o, k = 1) { for (let i = 0; i < P.length - 1; i++) { const a = [P[i][0] * k, P[i][1], z], b = [P[i + 1][0] * k, P[i + 1][1] - (1 - k) * (P[i + 1][1] > 3 ? .8 : 0), z], c = [-b[0], b[1], z], d = [-a[0], a[1] - (1 - k) * (a[1] > 3 ? .8 : 0), z]; a[1] = d[1]; if (dir > 0) kit.quad(d, a, b, c, o); else kit.quad(a, d, c, b, o); } }
 
 // The nose: how far it stands out in front of NOSE at height y and across at x.
-const DEEP = [[.30, 1.10], [.7, 1.24], [1.1, 1.29], [1.7, 1.28], [2.1, 1.20], [2.7, 1.00], [3.3, .80], [3.9, .62], [4.4, .50], [TOP, .45]];
+const DEEP = LOW ? [[.30, 1.10], [.7, 1.24], [1.1, 1.29], [1.7, 1.28], [2.1, 1.20], [2.7, 1.00], [3.3, .80], [3.6, .66], [TOP, .5]] : [[.30, 1.10], [.7, 1.24], [1.1, 1.29], [1.7, 1.28], [2.1, 1.20], [2.7, 1.00], [3.3, .80], [3.9, .62], [4.4, .50], [TOP, .45]];
 function deep(y) { let d = DEEP[0][1]; for (let i = 1; i < DEEP.length; i++) if (y >= DEEP[i - 1][0]) d = mix(DEEP[i - 1][1], DEEP[i][1], (Math.min(y, DEEP[i][0]) - DEEP[i - 1][0]) / (DEEP[i][0] - DEEP[i - 1][0])); return d * (y > 3.45 ? Math.max(0, 1 - ((y - 3.45) / (TOP - 3.45)) ** 2.4) ** (1 / 2.4) : 1); }
 export const nose = (x, y) => NOSE + deep(y) * Math.max(0, 1 - Math.abs(x / Math.max(1e-4, xAt(y))) ** 3.2) ** (1 / 3.2);
 function noseShape() {
@@ -64,14 +67,15 @@ function nosePaint(what, front = true) {
     const k = W / 2.9, X = (x) => W / 2 + x * k, Y = (y) => H - (y - .25) * k, poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); };
     const both = (f) => { f(1); f(-1); }, col = what === "colour", rm = what === "rough", li = what === "light";
     const RM = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
-    g.fillStyle = li ? "#000" : col ? "#bf0f1b" : RM(.32, 0); g.fillRect(0, 0, W, H);
+    const top = LOW ? 3.64 : 3.86;
+    g.fillStyle = li ? "#000" : col ? LOW ? "#b8141f" : "#bf0f1b" : RM(.32, 0); g.fillRect(0, 0, W, H);
     if (!li) {
-      g.fillStyle = col ? "#e9ebec" : RM(.35, 0); poly([[-1.6, 1.02], [1.6, 1.02], [1.6, 1.12], [-1.6, 1.12]]); g.fill();
+      g.fillStyle = col ? LOW ? "#f2b41c" : "#e9ebec" : RM(.35, 0); poly([[-1.6, 1.02], [1.6, 1.02], [1.6, 1.12], [-1.6, 1.12]]); g.fill();
       g.fillStyle = col ? "#33383e" : RM(.6, 0); poly([[-1.6, 0], [1.6, 0], [1.6, .54], [-1.6, .54]]); g.fill();
       // roof
-      g.fillStyle = col ? "#a3a9ae" : RM(.6, 0); poly([[-1.6, 4.3], [1.6, 4.3], [1.6, 5], [-1.6, 5]]); g.fill();
+      g.fillStyle = col ? "#a3a9ae" : RM(.6, 0); poly([[-1.6, LOW ? 3.68 : 4.3], [1.6, LOW ? 3.68 : 4.3], [1.6, 5], [-1.6, 5]]); g.fill();
       // black mask from side to side
-      const mask = () => { g.beginPath(); g.moveTo(X(-1.6), Y(1.95)); g.lineTo(X(-1.36), Y(1.95)); g.bezierCurveTo(X(-1.2), Y(1.95), X(-1.1), Y(1.74), X(-.8), Y(1.74)); g.lineTo(X(.8), Y(1.74)); g.bezierCurveTo(X(1.1), Y(1.74), X(1.2), Y(1.95), X(1.36), Y(1.95)); g.lineTo(X(1.6), Y(1.95)); g.lineTo(X(1.6), Y(3.42)); g.lineTo(X(1.33), Y(3.42)); g.bezierCurveTo(X(1.22), Y(3.45), X(1.18), Y(3.86), X(.92), Y(3.86)); g.lineTo(X(-.92), Y(3.86)); g.bezierCurveTo(X(-1.18), Y(3.86), X(-1.22), Y(3.45), X(-1.33), Y(3.42)); g.lineTo(X(-1.6), Y(3.42)); g.closePath(); };
+      const mask = () => { g.beginPath(); g.moveTo(X(-1.6), Y(1.95)); g.lineTo(X(-1.36), Y(1.95)); g.bezierCurveTo(X(-1.2), Y(1.95), X(-1.1), Y(1.74), X(-.8), Y(1.74)); g.lineTo(X(.8), Y(1.74)); g.bezierCurveTo(X(1.1), Y(1.74), X(1.2), Y(1.95), X(1.36), Y(1.95)); g.lineTo(X(1.6), Y(1.95)); g.lineTo(X(1.6), Y(3.42)); g.lineTo(X(1.33), Y(3.42)); g.bezierCurveTo(X(1.22), Y(3.45), X(1.18), Y(top), X(.92), Y(top)); g.lineTo(X(-.92), Y(top)); g.bezierCurveTo(X(-1.18), Y(top), X(-1.22), Y(3.45), X(-1.33), Y(3.42)); g.lineTo(X(-1.6), Y(3.42)); g.closePath(); };
       g.fillStyle = col ? "#08090b" : RM(.10, 0); mask(); g.fill();
       // windscreen, a little lighter, with the desk and the seat behind it
       const glass = () => { g.beginPath(); g.moveTo(X(-.98), Y(1.98)); g.lineTo(X(.98), Y(1.98)); g.quadraticCurveTo(X(1.13), Y(1.99), X(1.12), Y(2.15)); g.lineTo(X(1.02), Y(3.2)); g.quadraticCurveTo(X(1.0), Y(3.34), X(.85), Y(3.35)); g.lineTo(X(-.85), Y(3.35)); g.quadraticCurveTo(X(-1.0), Y(3.34), X(-1.02), Y(3.2)); g.lineTo(X(-1.12), Y(2.15)); g.quadraticCurveTo(X(-1.13), Y(1.99), X(-.98), Y(1.98)); };
@@ -89,10 +93,10 @@ function nosePaint(what, front = true) {
       else { g.fillStyle = col ? tail ? "#4c0d10" : "#9aa1a6" : RM(.12, col ? 0 : .6); g.beginPath(); g.arc(X(x), Y(y), r * k, 0, 7); g.fill(); if (col) { g.fillStyle = tail ? "#7a1518" : "#dfe5e8"; g.beginPath(); g.arc(X(x), Y(y), r * .55 * k, 0, 7); g.fill(); } }
     };
     for (const s of [1, -1]) { lamp(s * .80, 1.43, .072, front, false); lamp(s * .985, 1.455, .072, front, false); lamp(s * 1.13, 1.475, .045, !front, true); }
-    lamp(0, 3.98, .07, front, false);
+    lamp(0, LOW ? 3.74 : 3.98, LOW ? .055 : .07, front, false);
     if (li) { // line and place, in small lamps
-      const t = canvas(178, 26, (q) => { q.fillStyle = "#ffb43c"; q.textBaseline = "middle"; q.font = "bold 21px Arial, Helvetica, sans-serif"; q.fillText(front ? "RE33" : "RE33", 3, 14); q.font = "21px Arial, Helvetica, sans-serif"; q.fillText("Lausanne", 74, 14); });
-      const d = t.getContext("2d").getImageData(0, 0, 178, 26).data, u = 1.42 * k / 178; for (let y = 0; y < 26; y++) for (let x = 0; x < 178; x++) { const a = d[(y * 178 + x) * 4 + 3] / 255; if (a > .3) { g.fillStyle = `rgba(255,186,70,${a})`; g.fillRect(X(-.71) + x * u, Y(3.72) + y * u, u * .84, u * .84); } }
+      const t = canvas(178, 26, (q) => { q.fillStyle = "#ffb43c"; q.textBaseline = "middle"; q.font = "bold 21px Arial, Helvetica, sans-serif"; q.fillText(T.name, 3, 14); q.font = "21px Arial, Helvetica, sans-serif"; q.fillText(T.dest, 74, 14); });
+      const d = t.getContext("2d").getImageData(0, 0, 178, 26).data, u = 1.42 * k / 178; for (let y = 0; y < 26; y++) for (let x = 0; x < 178; x++) { const a = d[(y * 178 + x) * 4 + 3] / 255; if (a > .3) { g.fillStyle = `rgba(255,186,70,${a})`; g.fillRect(X(-.71) + x * u, Y(LOW ? 3.605 : 3.72) + y * u, u * .84, u * .84); } }
     }
   }), { colour: what !== "rough" });
 }
@@ -155,13 +159,13 @@ function signs(light) {
     const at = (k, f) => { const [x, y, w, h] = SIGN[k]; g.save(); g.translate(x, y); f(w, h); g.restore(); };
     at("dest", (w, h) => {
       if (!light) { g.fillStyle = "#07080a"; g.fillRect(0, 0, w, h); }
-      const t = canvas(256, 30, (q) => { q.fillStyle = "#fff"; q.textBaseline = "middle"; q.font = "bold 22px Arial, Helvetica, sans-serif"; q.fillText("RE33", 5, 16); q.font = "22px Arial, Helvetica, sans-serif"; q.fillText("Lausanne", 78, 16); });
+      const t = canvas(256, 30, (q) => { q.fillStyle = "#fff"; q.textBaseline = "middle"; q.font = "bold 22px Arial, Helvetica, sans-serif"; q.fillText(T.name, 5, 16); q.font = "22px Arial, Helvetica, sans-serif"; q.fillText(T.dest, 78, 16); });
       const d = t.getContext("2d").getImageData(0, 0, 256, 30).data; for (let y = 0; y < 30; y++) for (let x = 0; x < 256; x++) { const a = d[(y * 256 + x) * 4 + 3] / 255; if (a > .3) { g.fillStyle = `rgba(255,184,66,${a})`; g.fillRect(x * 4, y * 4, 3.5, 3.5); } }
     });
     if (light) return;
     const text = (s, x, y, f, c = "#23282d") => { g.fillStyle = c; g.font = f; g.textBaseline = "middle"; g.fillText(s, x, y); };
     g.textAlign = "center"; at("two", () => text("2", 64, 70, "bold 122px Arial, Helvetica, sans-serif")); at("one", () => text("1", 64, 70, "bold 122px Arial, Helvetica, sans-serif")); g.textAlign = "left";
-    at("num", () => text("94 85  0 533 018-4", 8, 34, "36px Arial, Helvetica, sans-serif")); at("name", () => text("Genève – Lausanne", 8, 34, "italic 44px Arial, Helvetica, sans-serif"));
+    at("num", () => text(T.number, 8, 34, "36px Arial, Helvetica, sans-serif")); at("name", () => text(T.title, 8, 34, "italic 44px Arial, Helvetica, sans-serif"));
     const tile = (f) => { g.fillStyle = "#1d5fa8"; g.beginPath(); g.roundRect(6, 6, 116, 116, 14); g.fill(); g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = 7; g.lineCap = g.lineJoin = "round"; f(); };
     at("bike", () => tile(() => { for (const x of [36, 92]) { g.beginPath(); g.arc(x, 78, 19, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(36, 78); g.lineTo(50, 48); g.lineTo(80, 48); g.lineTo(62, 78); g.lineTo(36, 78); g.moveTo(62, 78); g.lineTo(48, 44); g.moveTo(92, 78); g.lineTo(78, 38); g.lineTo(88, 36); g.stroke(); }));
     at("chair", () => tile(() => { g.beginPath(); g.arc(56, 27, 8, 0, 7); g.fill(); g.beginPath(); g.moveTo(57, 42); g.lineTo(60, 68); g.lineTo(82, 68); g.lineTo(92, 94); g.moveTo(59, 54); g.lineTo(78, 54); g.stroke(); g.beginPath(); g.arc(58, 78, 25, .5, 4.1); g.stroke(); }));
@@ -183,7 +187,7 @@ function join(list, extra) {
 }
 
 function body(end) {
-  const k = new Kit(), wells = [[-11.7, -8.6], end ? [8.0, 10.9] : [8.6, 11.7]], z0 = -HALF + .12, z1 = end ? NOSE : HALF - .12;
+  const k = new Kit(), wells = LOW ? [] : [[-11.7, -8.6], end ? [8.0, 10.9] : [8.6, 11.7]], z0 = -HALF + .12, z1 = end ? NOSE : HALF - .12;
   const C = { body: { hex: PAINT.white, rough: .34 }, red: { hex: PAINT.red, rough: .32 }, skirt: { hex: PAINT.dark, rough: .55 }, roof: { hex: PAINT.roof, rough: .62 }, well: { hex: PAINT.well, rough: .8 } };
   const cuts = [z0, z1, ...wells.flat()]; for (const s of [1, -1]) { cuts.push(s * DOOR - DW, s * DOOR + DW, s * BOGIE - BO, s * BOGIE + BO); } if (end) cuts.push(9.75);
   cuts.sort((a, b) => a - b);
@@ -220,17 +224,19 @@ function body(end) {
       k.add(onSide(sheet(-.05, 2.68, .05, 2.71, .01, .008), sg, s * DOOR), { hex: 0xffa020, glow: .5 });
     }
   }
+  // the band along the side of the lower train
+  if (LOW) for (const sg of [1, -1]) for (const [a, b] of [[-11.95, -DOOR - DW - .06], [-DOOR + DW + .06, DOOR - DW - .06], [DOOR + DW + .06, end ? 9.75 : 11.95]]) for (const [y0, y1, hex] of [[1.06, 1.40, PAINT.red], [1.43, 1.50, PAINT.gold]]) k.add(onSide(sheet(sg > 0 ? -b : a, y0, sg > 0 ? -a : b, y1, .001, .003), sg), { hex, rough: .34 });
   // joints between the panels
   const seam = (z, y0, y1) => { for (const sg of [1, -1]) k.add(onSide(sheet(-.005, y0, .005, y1, .001, .0025), sg, z), { hex: 0x5c6166, rough: .8 }); };
   for (const z of [-2.6, 0, 2.6]) seam(z, .56, 1.12); for (const z of [-10.7, -7.55, 7.55, ...(end ? [] : [10.7])]) seam(z, 1.0, 2.98);
   // roof: air conditioning, ducts, resistors
   const R = { hex: 0x8d9499, rough: .6 }, D = { hex: 0x30353a, rough: .7 };
   for (const z of end ? [-5.4, 1.2, 5.6] : [-5.2, 0, 5.2]) {
-    k.add(soft(1.7, .16, 2.3, .06), { ...R, at: place(0, 4.63, z) });
-    for (const x of [-.42, .42]) { k.add(rod(.31, .02, 20), { ...D, at: place(x, 4.712, z - .55) }); k.add(rod(.09, .035, 10), { ...R, at: place(x, 4.715, z - .55) }); for (let i = 0; i < 3; i++) k.add(box(.6, .012, .012), { ...R, at: place(x, 4.727, z - .55, 0, i * Math.PI / 3) }); }
-    for (let i = 0; i < 8; i++) k.add(box(1.4, .014, .05), { ...D, at: place(0, 4.713, z + .15 + i * .11) });
+    k.add(soft(1.7, .16, 2.3, .06), { ...R, at: place(0, 4.63 + DY, z) });
+    for (const x of [-.42, .42]) { k.add(rod(.31, .02, 20), { ...D, at: place(x, 4.712 + DY, z - .55) }); k.add(rod(.09, .035, 10), { ...R, at: place(x, 4.715 + DY, z - .55) }); for (let i = 0; i < 3; i++) k.add(box(.6, .012, .012), { ...R, at: place(x, 4.727 + DY, z - .55, 0, i * Math.PI / 3) }); }
+    for (let i = 0; i < 8; i++) k.add(box(1.4, .014, .05), { ...D, at: place(0, 4.713 + DY, z + .15 + i * .11) });
   }
-  for (const x of [-.98, .98]) k.add(rod(.022, 16.4, 6), { hex: 0x3b4045, rough: .6, at: place(x, 4.53, end ? -.3 : 0, Math.PI / 2) });
+  for (const x of [-.98, .98]) k.add(rod(.022, 16.4, 6), { hex: 0x3b4045, rough: .6, at: place(x, LOW ? 3.71 : 4.53, end ? -.3 : 0, Math.PI / 2) });
   for (const [a, b] of wells) {
     const c = (a + b) / 2, front = end && c > 0;
     if (front) pantograph(k, c); else {
@@ -249,8 +255,8 @@ function body(end) {
       k.add(onSide(plate(frame(-.33, 2.14, .33, 3.02, .08, .018), .010, 0, 4), sg, 10.72), { hex: 0x000000, rough: .6 });
       k.add(onSide(sheet(-.31, 2.16, .31, 3.00, .07, .008), sg, 10.72), { hex: 0x161b1f, rough: .05 });
       k.add(limb([[sg * 1.415, 1.55, 10.3], [sg * 1.45, 1.6, 10.3], [sg * 1.45, 2.45, 10.3], [sg * 1.415, 2.5, 10.3]], [.014, .014, .014, .014], 6, 10), { hex: 0xc9cdd0, rough: .3, metal: .8 });
-      k.add(onSide(sheet(sg > 0 ? -NOSE : 9.75, 1.02, sg > 0 ? -9.75 : NOSE, 1.12, .001, .003), sg), { hex: PAINT.white, rough: .35 });
-      k.add(soft(.16, .09, .13, .03), { hex: 0x0c0d0f, rough: .3, at: place(sg * 1.43, 3.32, 10.95) });
+      k.add(onSide(sheet(sg > 0 ? -NOSE : 9.75, 1.02, sg > 0 ? -9.75 : NOSE, 1.12, .001, .003), sg), { hex: LOW ? PAINT.gold : PAINT.white, rough: .35 });
+      k.add(soft(.16, .09, .13, .03), { hex: 0x0c0d0f, rough: .3, at: place(sg * (LOW ? 1.45 : 1.43), LOW ? 2.95 : 3.32, 10.95) });
       const w = (x, y) => [x, y, nose(x, y) + .02]; k.add(limb([w(sg * .2, 1.92), w(sg * .42, 2.25), w(sg * .62, 2.62)], [.012, .011, .009], 6, 6), { hex: 0x050506, rough: .5 }).add(limb([w(sg * .5, 2.2), w(sg * .63, 2.6), w(sg * .74, 3.0)], [.012, .013, .009], 6, 8), { hex: 0x050506, rough: .5 });
     }
     k.add(soft(.62, .4, .3, .06), { hex: 0x141618, rough: .6, at: place(0, .98, 12.44) });
@@ -322,27 +328,29 @@ export function makeBodies() {
   const g = { mid: body(false), end: body(true), nose: noseShape(), bogie: bogie(), axle: axle(), leaf: [1, -1].map((x) => new Kit().kit(leaf(), new THREE.Matrix4().makeScale(x, 1, 1)).build()) };
   const bands = (end) => {
     const list = [], room = [], put = (z0, z1, y0, y1, r, R) => { for (const sg of [1, -1]) { const s = onSide(sheet(sg > 0 ? -z1 : z0, y0, sg > 0 ? -z0 : z1, y1, r, .005), sg); list.push(s); for (let i = 0; i < s.attributes.position.count; i++) room.push(...R); } };
+    if (LOW) { const R = (o) => [FLOOR, 3.0, 1.95, o]; put(-4.95, 4.95, 1.80, 2.64, .13, R(0)); put(-11.6, -7.15, 1.80, 2.64, .13, R(.11)); put(7.15, end ? 9.4 : 11.6, 1.80, 2.64, .13, R(.47)); return join(list, room); }
     put(-SALOON, SALOON, 3.13, 4.03, .13, [FLOOR, 4.45, 1.95, 0]); put(-4.88, 4.88, 1.22, 2.16, .13, [.55, 2.42, 1.95, .31]);
     put(-11.7, -8.0, 1.86, 2.78, .13, [1.24, 3.25, 1.85, .11]); if (!end) put(8.0, 11.7, 1.86, 2.78, .13, [1.24, 3.25, 1.85, .47]);
     return join(list, room);
   };
   g.glassMid = bands(false); g.glassEnd = bands(true);
-  g.signs = [0, 1, 2, 3, 4, 5].map((n) => {
-    const l = [], first = n === 1, end = n === 0 || n === 5;
+  g.signs = Array.from({ length: T.cars }, (_, n) => {
+    const l = [], first = !LOW && n === 1, end = n === 0 || n === T.cars - 1;
     for (const sg of [1, -1]) {
       for (const s of [1, -1]) {
-        sign(l, "dest", sg, s * 3.9, 2.42, 1.75, .205); sign(l, first ? "one" : "two", sg, s * (DOOR + DW + .24), 2.2, .3, .3);
+        sign(l, "dest", sg, s * 3.9, LOW ? 2.83 : 2.42, 1.75, .205); sign(l, first ? "one" : "two", sg, s * (DOOR + DW + .24), 2.2, .3, .3);
         if (!first) sign(l, n % 2 ? "bike" : "chair", sg, s * (DOOR + DW + .24), 1.8, .24, .24);
-        sign(l, "volt", sg, s * (BOGIE - .1) , 1.14, .09, .09);
+        if (!LOW) sign(l, "volt", sg, s * (BOGIE - .1) , 1.14, .09, .09);
       }
-      sign(l, "num", sg, 0, .74, 1.4, .175); if (end) { sign(l, "num", sg, 9.0, 1.45, .9, .1125); }
+      sign(l, "num", sg, 0, .74, 1.4, .175); if (end) { sign(l, "num", sg, 9.0, LOW ? .78 : 1.45, .9, .1125); }
       if (first) sign(l, "yellow", sg, 0, 4.115, 15.6, .055);
+      if (LOW) continue;
       sign(l, "vent", sg, end ? 8.6 : 7.2, 2.82, end ? .9 : .5, .3); if (!end) sign(l, "vent", sg, -7.2, 2.82, .5, .3);
     }
     return join(l);
   });
   // glow around the lamps
-  const halo = (tail) => join((tail ? [[1.13, 1.475, .30], [-1.13, 1.475, .30]] : [[.89, 1.445, .62], [-.89, 1.445, .62], [0, 3.98, .42]]).map(([x, y, r]) => { const q = new THREE.PlaneGeometry(2 * r, 2 * r); q.translate(x, y, nose(x, y) + .06 + r * .1); return q; }));
+  const halo = (tail) => join((tail ? [[1.13, 1.475, .30], [-1.13, 1.475, .30]] : [[.89, 1.445, .62], [-.89, 1.445, .62], [0, LOW ? 3.74 : 3.98, .42]]).map(([x, y, r]) => { const q = new THREE.PlaneGeometry(2 * r, 2 * r); q.translate(x, y, nose(x, y) + .06 + r * .1); return q; }));
   g.haloFront = halo(false); g.haloBack = halo(true);
   const skinMat = (front) => outdoors(new THREE.MeshStandardMaterial({ map: M.colour, roughnessMap: M.rough, metalnessMap: M.rough, metalness: 1, roughness: 1, emissive: 0xffffff, emissiveMap: nosePaint("light", front) }), (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= 1.7 + uNight * 2.0;"); }, "nose");
   const M = { colour: nosePaint("colour"), rough: nosePaint("rough") };

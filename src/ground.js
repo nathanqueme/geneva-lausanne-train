@@ -1,11 +1,12 @@
 // What the ground looks like. Close by it is made, not photographed: crisp grass, earth and asphalt, with the real edges and the real colours.
+import { L } from "./lines.js";
 export const GROUND = /* glsl */`
 uniform sampler2D tD; vec3 lamps = vec3(0.0);
-vec3 groundHue(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(vec3(l), c, 1.12) * vec3(1.02, 1.0, 0.90); return c / (1.0 + l * 0.75); }
+vec3 groundHue(vec3 c) {${L.rivers ? " float gn = step(c.r, c.g); c.r = mix(c.r, max(c.r, c.g * 0.84), gn); c.b = mix(c.b, min(c.b, c.g * 0.62), gn);" : ""} float l = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(vec3(l), c, 1.12) * vec3(1.02, 1.0, 0.90); return c / (1.0 + l * 0.75); }
 float grassy(vec3 c) { return smoothstep(0.0, 0.10, (c.g - max(c.r, c.b * 1.15)) / (c.g + 0.02) + 0.02); }
 #ifdef LAMPS
 vec3 lampLight(vec3 p, float paved) { // pools of light under street lamps
-  if (uNight < 0.05 || p.y < 372.2) return vec3(0.0); vec2 g = p.xz / 34.0, i = floor(g); float s = 0.0;
+  if (uNight < 0.05 || p.y < ${(L.rivers ? 0 : L.lake + 0.2).toFixed(1)}) return vec3(0.0); vec2 g = p.xz / 34.0, i = floor(g); float s = 0.0;
   for (int k = 0; k < 4; k++) { vec2 j = i + vec2(k & 1, k >> 1) - step(fract(g), vec2(0.5)); float h = fract(sin(dot(j, vec2(12.9898, 78.233))) * 43758.5453); vec2 q = g - j - 0.5 - 0.5 * (vec2(h, fract(h * 57.0)) - 0.5); s += step(0.35, fract(h * 13.0)) * exp(-dot(q, q) * 14.0); }
   return vec3(1.0, 0.66, 0.34) * s * uNight * paved * 0.85; }
 // p: metres, c: calm colour, d: metres into the asphalt, stone: 1 where it is ballast rather than asphalt

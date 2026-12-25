@@ -1,18 +1,16 @@
 // Everything we hear, made on the spot with WebAudio: no recordings.
 // makeSound() -> { wake() after a tap, update(ride, dt, view), gong(), mute(bool), say(text), muted, spoken (last words, for captions) }
 // It listens to `ride.events` / `ride.eventId`, so doors, chimes and announcements come by themselves.
+import { L } from "./lines.js";
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const CHANGE = {
-  Coppet: "Correspondance pour le Léman Express.", Nyon: "Correspondance pour Saint-Cergue et La Cure.", Morges: "Correspondance pour Apples et Bière.",
-  Renens: "Correspondance pour le métro.", Lausanne: "Merci d'avoir voyagé avec nous, et bonne journée.",
-};
+const CHANGE = L.change;
 export const announcement = (name) => `Prochain arrêt : ${name}.` + (CHANGE[name] ? " " + CHANGE[name] : "");
 
 export function makeSound({ context } = {}) {
   let quiet = 0, A = context ?? null, g = null, silent = false, seen = -1, joint = 80, murmur = 0, bird = 2, hush = 1;
   const say = (text) => {
     api.spoken = text; const S = globalThis.speechSynthesis; if (!S || silent) return false;
-    const all = S.getVoices(), voice = all.find((v) => /^fr[-_]CH/i.test(v.lang)) ?? all.find((v) => /^fr[-_]FR/i.test(v.lang) && v.localService) ?? all.find((v) => /^fr/i.test(v.lang));
+    const all = S.getVoices(), voice = all.find((v) => L.voice.test(v.lang)) ?? all.find((v) => /^fr[-_]FR/i.test(v.lang) && v.localService) ?? all.find((v) => /^fr/i.test(v.lang));
     if (!voice) return false;
     const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 0.95; u.volume = 0.9;
     u.onstart = () => { hush = 0.45; }; u.onend = u.onerror = () => { hush = 1; };

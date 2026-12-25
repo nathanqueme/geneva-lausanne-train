@@ -1,11 +1,11 @@
 import json,os,io,urllib.request,rasterio,numpy as np
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image; from pyproj import Transformer; from lib import G
+from PIL import Image; from pyproj import Transformer; from lib import G,EPSG,FAR
 from scipy.ndimage import map_coordinates
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',CURL_CA_BUNDLE='/root/.ccr/ca-bundle.crt')
-E0,E1,N0,N1=2468000,2600000,1062000,1186000
+E0,E1,N0,N1=FAR
 z=11; n=2**z
-W=Transformer.from_crs(2056,4326,always_xy=True)
+W=Transformer.from_crs(EPSG,4326,always_xy=True)
 def px(e,nn):
     lo,la=W.transform(e,nn); x=(lo+180)/360*n*256; y=(1-np.arcsinh(np.tan(np.radians(la)))/np.pi)/2*n*256; return x,y
 cs=px(np.array([E0,E0,E1,E1]),np.array([N0,N1,N0,N1])); x0,x1=int(cs[0].min()//256),int(cs[0].max()//256); y0,y1=int(cs[1].min()//256),int(cs[1].max()//256)

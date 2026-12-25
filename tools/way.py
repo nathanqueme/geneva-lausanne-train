@@ -1,8 +1,8 @@
 """The line itself, every other rail near it, platforms, stations, roads with traffic, and the far country."""
 import sys,os,json,gzip,struct; sys.path.insert(0,os.path.dirname(__file__))
-from lib import *; from tiles import shp,E0,N0,L,LK,LineString; import pyarrow.compute as pc
+from lib import *; from tiles import shp,L,LK,LineString; import pyarrow.compute as pc
 from rail import H; from shapely.geometry import Point,box; from scipy.ndimage import gaussian_filter1d as gf
-O=os.path.dirname(__file__)+'/../public/data/'
+O=DATA
 s=np.r_[0,np.cumsum(np.hypot(*np.diff(L[:,:2],axis=0).T))]
 fl=lambda x:{v for k in('road_flags','rail_flags') for f in (x.get(k) or []) for v in f['values']}
 def put(name,b): open(O+name,'wb').write(gzip.compress(b,9)); print(name,len(gzip.compress(b,6))//1000,'KB')
@@ -15,7 +15,7 @@ def lines(items,hw,kind):
         n=max(2,int(g.length/8)+1); p=np.array([g.interpolate(q,True).coords[0][:2] for q in np.linspace(0,1,n)])
         d,i=LK.query(p)
         if d.min()>hw: continue
-        z=H(p[:,0],p[:,1]); z=np.where(np.isnan(z),372,z); f=fl(x)
+        z=H(p[:,0],p[:,1]); z=np.where(np.isnan(z),MID,z); f=fl(x)
         if kind=='rail':
             near=np.abs(z-L[i,2])<2.6; k=np.clip((60-d)/35,0,1)*near; z=np.where(k>0,L[i,2]*k+z*(1-k),z)
             if len(z)>4: z=gf(z,1.6,mode='nearest')
@@ -29,8 +29,11 @@ def lines(items,hw,kind):
     return out
 seg=shp('segment',None,['road_flags','rail_flags','names','level_rules'])
 rails=[(g,x) for g,x in seg if x['subtype']=='rail' and x['class'] in('standard_gauge','unknown','narrow_gauge') and not fl(x)&{'is_disused','is_abandoned','is_tunnel','is_under_construction'}]
+main=LineString(L[:,:2]).buffer(1.0)
+if LINE!='geneva': # what is not our own track, also where it is only a part of a long way
+    rails=[(q,x) for g,x in rails for h in [g.difference(main)] for q in getattr(h,'geoms',[h]) if q.length>25]
 r=lines(rails,400,'rail'); b=b''; tot=0
-main=LineString(L[:,:2]).buffer(1.0); keep=[]
+keep=[]
 for p,z,f,x,g in r:
     if g.intersection(main).length>.75*g.length and g.length>30: continue # that is our own
     keep.append((p,z,f,x)); a=W(np.c_[p,z]); b+=struct.pack('<HH',len(a),1 if 'is_bridge' in f else 0)+a.tobytes(); tot+=g.length
@@ -41,10 +44,11 @@ for p,z,f,x,g in rd:
     if not(CL[x['class']][0]>0 or 'is_bridge' in f): continue
     br='is_bridge' in f; nb+=br; a=W(np.c_[p,z]); b+=struct.pack('<HBB',len(a),CL[x['class']][0]|(8 if br else 0),int(CL[x['class']][1]*10))+a.tobytes()
 put('roads.bin',b); print('roads',len(rd),'bridges',nb)
-names=['Genève','Genève-Sécheron','Chambésy','Les Tuileries','Genthod-Bellevue','Creux-de-Genthod','Versoix','Pont-Céard','Mies','Tannay','Coppet','Nyon','Gland','Rolle','Allaman','Etoy','St-Prex','Morges','Morges-Saint-Jean','Lonay-Préverenges','Denges-Echandens','Renens','Prilly-Malley','Lausanne']
+names=[n for n,_,_ in STOPS] if LINE!='geneva' else ['Genève','Genève-Sécheron','Chambésy','Les Tuileries','Genthod-Bellevue','Creux-de-Genthod','Versoix','Pont-Céard','Mies','Tannay','Coppet','Nyon','Gland','Rolle','Allaman','Etoy','St-Prex','Morges','Morges-Saint-Jean','Lonay-Préverenges','Denges-Echandens','Renens','Prilly-Malley','Lausanne']
+SPOT={n:LK.query(en([[a,b]])[0]) for n,a,b in STOPS} if LINE!='geneva' else {}
 inf=pq.read_table(G+'infrastructure.parquet',columns=['class','names','geometry','source_tags']).to_pylist()
 from shapely import wkb
-SP={}
+SP=dict(SPOT)
 for x in inf:
     if x['class'] in('railway_station','railway_halt'):
         n=(x['names'] or {}).get('primary'); c=wkb.loads(x['geometry']).centroid; q=en([[c.x,c.y]])[0]; d,i=LK.query(q)

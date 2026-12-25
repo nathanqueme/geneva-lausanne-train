@@ -7,6 +7,7 @@ import { Plates, Stations, buildPlatforms, buildPosts, buildRoofs, buildSmall, f
 import { Beside, numbers } from "./way/beside.js";
 import { Roads, Traffic } from "./way/roads.js";
 import { Meeting } from "./way/meet.js";
+import { L as WHERE } from "./lines.js";
 
 export async function makeWay({ line, outside, ground, low = false }) {
   const AHEAD = low ? 6 : 9, BEHIND = low ? 2 : 4, NEAR = low ? 150 : 230;
@@ -20,9 +21,9 @@ export async function makeWay({ line, outside, ground, low = false }) {
   // Built step by step; every `yield` is a place to stop for this frame.
   function* far(c, P) {
     const a = c * PART, b = Math.min(line.length, a + PART), O = P.O, bed = new Build(true, 2048), tar = new Build(true, 2048), solid = new Build(false, 8192), glass = new Build(), wires = new Wires(), halo = [], own = tracks.parts[c], add = (m) => m && P.far.add(m);
-    for (let i = 0; i < own.length; i++) { buildBed(bed, own[i], O); if (own[i][0].bridge) buildDeck(solid, own[i], O); hangWires(wires, own[i], O); if (i % 4 === 3) yield; }
+    for (let i = 0; i < own.length; i++) { buildBed(bed, own[i], O); if (own[i][0].bridge) buildDeck(solid, own[i], O); if (WHERE.wires(a)) hangWires(wires, own[i], O); if (i % 4 === 3) yield; }
     add(bed.mesh(M.bed, O)); add(wires.mesh(M.wire, O, M.uHigh)); yield;
-    for (let s = Math.ceil(a / SPAN) * SPAN; s < b; s += SPAN) { buildMasts(solid, tracks, (x) => stations.onPlatform(s, x), s, frameAt(line, s, 0, O, 0), stations.hall(s)); yield; }
+    for (let s = Math.ceil(a / SPAN) * SPAN; s < b && WHERE.wires(s); s += SPAN) { buildMasts(solid, tracks, (x) => stations.onPlatform(s, x), s, frameAt(line, s, 0, O, 0), stations.hall(s)); yield; }
     const mix = { solid, tar, glass, halo };
     for (const st of stations.between(a, b)) { yield; const plates = new Plates(), clocks = new Plates(), all = { ...mix, plates, clocks }; buildPlatforms(st, a, b, mix, line, O); yield; buildRoofs(st, a, b, mix, line, O); yield; buildPosts(st, a, b, all, line, O); add(plates.mesh(board(st), O)); add(clocks.mesh(M.clock, O)); }
     yield; const km = new Plates(); beside.build(a, b, { solid, plates: km, halo }, O, ground); add(km.mesh(digits, O)); yield;
@@ -62,7 +63,7 @@ export async function makeWay({ line, outside, ground, low = false }) {
       // After a jump more time may be taken, so that nothing is missing for long.
       const jump = first || Math.abs(s - was) > 900; build(s, jump ? 60 : 3.5); first = false; was = s;
       if (night > 0.04 !== uNight.on) { uNight.on = night > 0.04; for (const P of parts.values()) if (P.halo) P.halo.visible = uNight.on; }
-      traffic.update(eye, s, dt); meeting.update(eye, s, v, dt);
+      traffic.update(eye, s, dt); if (WHERE.meet) meeting.update(eye, s, v, dt);
     },
   };
 }

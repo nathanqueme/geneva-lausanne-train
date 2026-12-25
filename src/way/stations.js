@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { clamp, mix, rnd } from "../core.js";
 import { Build, canvas, hue, picture } from "./geo.js";
 import { person } from "./people.js";
+import { L as WHERE } from "../lines.js";
 
-const STEP = 5, EDGE = 1.62, TOP = 0.55, BLUE = "#0b2f86", GREAT = { "Genève": 1, Lausanne: 1, Nyon: 1, Morges: 1, Renens: 1 };
+const STEP = 5, EDGE = 1.62, TOP = 0.55, BLUE = "#0b2f86", GREAT = Object.fromEntries(WHERE.great.map((n) => [n, 1]));
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Vector3();
 
 export function readPlatforms(near, buf) {
@@ -30,13 +31,13 @@ export class Stations {
     X.sort((a, b) => a - b); const out = []; for (let i = 0; i + 1 < X.length; i += 2) out.push([X[i], X[i + 1]]); return out;
   }
   make(i) {
-    const st = this.line.stations[i], [s0, s1] = this.reach[i], poly = this.poly.filter((p) => p.b > s0 - 1 && p.a < s1 + 1), last = i === this.line.stations.length - 1, gap = this.tracks.gap, runs = []; let open = [];
+    const st = this.line.stations[i], [s0, s1] = this.reach[i], poly = this.poly.filter((p) => p.b > s0 - 1 && p.a < s1 + 1), last = st.name === WHERE.gap, gap = this.tracks.gap, runs = []; let open = [];
     for (let s = s0; s <= s1; s += STEP) {
       const rails = this.tracks.at(s, 75).map((t) => t.x); let P = poly.flatMap((p) => p.a <= s && p.b >= s ? this.cut(p, s) : []).sort((a, b) => a[0] - b[0]); const J = [];
       for (const [a, b] of P) { const l = J.at(-1); if (l && (a <= l[1] || (a - l[1] < 6 && !rails.some((r) => r > l[1] - 0.5 && r < a + 0.5)))) l[1] = Math.max(l[1], b); else J.push([a, b]); }
       for (const r of rails) for (let k = J.length; k--;) { const [a, b] = J[k]; if (r - EDGE >= b || r + EDGE <= a) continue; const cut = []; if (r - EDGE > a) cut.push([a, r - EDGE]); if (r + EDGE < b) cut.push([r + EDGE, b]); J.splice(k, 1, ...cut); }
       const now = J.filter(([a, b]) => b - a > 1.5).map(([a, b]) => {
-        let ta = 0, tb = 0; if (last && s > gap[0] + 4 && s < gap[1] - 4 && a > 3 && a < 9) a = EDGE;
+        let ta = 0, tb = 0; if (last && s > gap[0] + 4 && s < gap[1] - 4) { if (!WHERE.back && a > 3 && a < 9) a = EDGE; if (WHERE.back && b < -3 && b > -9) b = -EDGE; }
         for (const r of rails) { if (r <= a && a - r < 3.3) { a = r + EDGE; ta = 1; } if (r >= b && r - b < 3.3) { b = r - EDGE; tb = 1; } }
         return { s, a, b, ta, tb };
       }), next = [];
@@ -59,7 +60,7 @@ export function section(r, s) { const u = (s - r.s0) / STEP; if (u < 0 || u > r.
 function furnish(st) {
   const I = st.items = []; st.roofs = []; st.halls = [];
   for (const r of st.runs) {
-    const mid = (r.s0 + r.s1) / 2, len = r.s1 - r.s0, big = st.great && r.wide > 3.4 && len > 150, some = r.wide > 2.9 && len > 100, c = big ? [r.s0 + len * 0.1, r.s1 - len * 0.1] : some && /Coppet|Gland|Rolle|Allaman|Versoix|Malley|Prex|Sécheron|Jean/.test(st.name) ? [mid - 32, mid + 32] : null, add = (k, s, x, more) => { const q = section(r, s); if (q && s > r.s0 + 2 && s < r.s1 - 2) I.push({ k, s, x, r, ...more }); };
+    const mid = (r.s0 + r.s1) / 2, len = r.s1 - r.s0, big = st.great && r.wide > 3.4 && len > 150, some = r.wide > 2.9 && len > 100, c = big ? [r.s0 + len * 0.1, r.s1 - len * 0.1] : some && WHERE.roofed.test(st.name) ? [mid - 32, mid + 32] : null, add = (k, s, x, more) => { const q = section(r, s); if (q && s > r.s0 + 2 && s < r.s1 - 2) I.push({ k, s, x, r, ...more }); };
     const at = (s, t = 0.5) => { const q = section(r, s); return q ? mix(q.a + (q.ta ? 1.5 : 0.4), q.b - (q.tb ? 1.5 : 0.4), t) : 0; }, one = r.sides < 2, back = one ? (r.sec[r.sec.length >> 1].ta ? 0.93 : 0.07) : 0.5;
     if (c) { c[0] = Math.ceil(c[0] / 10) * 10; c[1] = Math.floor(c[1] / 10) * 10; st.roofs.push({ r, a: c[0], b: c[1], back }); }
     const roofed = (s) => c && s > c[0] - 1 && s < c[1] + 1; let n = 0;
@@ -84,9 +85,9 @@ function furnish(st) {
     }
   }
   // A great hall over the middle tracks of the two end stations.
-  if (st.name === "Genève" || st.name === "Lausanne") {
+  if (WHERE.halls.includes(st.name)) {
     const wide = st.runs.filter((r) => r.wide > 3.4 && r.s1 - r.s0 > 200), a = wide.filter((r) => r.x > 0).at(-1), left = a ?? null, right = wide.filter((r) => r.x < 0);
-    const lo = right[Math.min(right.length - 1, left ? 1 : 1)], hi = left ?? right[0]; if (hi && lo && hi !== lo) st.halls.push({ a: Math.round(st.at / 10) * 10 - 90, b: Math.round(st.at / 10) * 10 + 90, hi, lo });
+    const lefts = wide.filter((r) => r.x > 0), lo = WHERE.back ? right[0] ?? lefts.at(-1) : right[Math.min(right.length - 1, 1)], hi = WHERE.back ? lefts.at(-2) ?? lefts.at(-1) : left ?? right[0]; if (hi && lo && hi !== lo) st.halls.push({ a: Math.round(st.at / 10) * 10 - 90, b: Math.round(st.at / 10) * 10 + 90, hi, lo });
   }
 }
 
@@ -101,7 +102,7 @@ export function plate(st) {
     for (let i = 1; i <= 8; i++) { const x = (i - 1) * 128; g.fillStyle = BLUE; g.fillRect(x, 192, 128, 128); g.fillStyle = "#fff"; g.font = `700 104px ${FONT}`; g.fillText(i, x + 64, 262); }
     // Departures and a poster (no brand).
     g.fillStyle = "#0c1c4a"; g.fillRect(0, 320, 512, 192); g.textAlign = "left"; g.font = `600 27px ${FONT}`;
-    [["08.12", "RE33", "Lausanne"], ["08.21", "IR", "Genève-Aéroport"], ["08.27", "IC", "Zürich HB"], ["08.42", "RE33", "Vevey"], ["08.51", "S", "Coppet"]].forEach(([t, k, d], i) => { const y = 342 + i * 37; if (i % 2) { g.fillStyle = "#142a66"; g.fillRect(0, y - 18, 512, 37); } g.fillStyle = "#ffffff"; g.fillText(t, 14, y + 1); g.fillStyle = "#d8232a"; g.fillRect(112, y - 14, 84, 28); g.fillStyle = "#fff"; g.fillText(k, 120, y + 2); g.fillText(d, 214, y + 1); });
+    WHERE.board.forEach(([t, k, d], i) => { const y = 342 + i * 37; if (i % 2) { g.fillStyle = "#142a66"; g.fillRect(0, y - 18, 512, 37); } g.fillStyle = "#ffffff"; g.fillText(t, 14, y + 1); g.fillStyle = "#d8232a"; g.fillRect(112, y - 14, 84, 28); g.fillStyle = "#fff"; g.fillText(k, 120, y + 2); g.fillText(d, 214, y + 1); });
     const p = g.createLinearGradient(512, 320, 512, 512); p.addColorStop(0, "#8fc4e8"); p.addColorStop(0.5, "#e9f2f4"); p.addColorStop(0.52, "#3f86b5"); p.addColorStop(1, "#1f5f92"); g.fillStyle = p; g.fillRect(512, 320, 256, 192); g.fillStyle = "#6c86a3"; g.beginPath(); g.moveTo(512, 418); for (const [x, y] of [[550, 380], [590, 400], [640, 352], [690, 396], [730, 376], [768, 418]]) g.lineTo(x, y); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(620, 372); g.lineTo(640, 352); g.lineTo(662, 374); g.lineTo(640, 368); g.fill(); g.fillStyle = "#c94f3a"; g.beginPath(); g.moveTo(600, 470); g.lineTo(600, 424); g.lineTo(636, 470); g.fill(); g.fillStyle = "#fff"; g.fillRect(590, 473, 56, 6);
     g.fillStyle = "#c8262c"; g.fillRect(768, 320, 256, 192); g.fillStyle = "#fff"; g.font = `700 40px ${FONT}`; g.textAlign = "center"; g.fillText("Billets", 896, 372); g.fillStyle = "#dfe8f2"; g.fillRect(808, 404, 176, 84); g.fillStyle = BLUE; g.font = `600 26px ${FONT}`; g.fillText("Tickets", 896, 446);
   }));
