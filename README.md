@@ -18,6 +18,10 @@ Before that the title shows a bar while everything round the station is fetched,
 
 `src/santa/kit.wasm` holds the two carriages, everybody in them, the scenes outside and the sheet music of the band. It is written in Blood, in the folder `v4/kit` of the repository `bloody-santa`; there `blood build v4/kit --emit cdylib --target wasm32-unknown-unknown -o build/kit.wasm` makes it. `kit.js` and `skin.js` draw what it says, `cabin.js` is the inside of the train, `scenes.js` decides who stands where, `band.js` plays the music. The camera of the film is `src/film.js`.
 
+## Sound
+
+`src/sound.js` makes everything with WebAudio, and uses a recording from `src/sounds` instead wherever there is one. `node tools/sounds.mjs` orders the missing ones from ElevenLabs (train, doors, platform, bells, and a voice for every stop); it reads the key from `ELEVENLABS_API_KEY`. `--list` shows what it would order. Never put the key into this repository.
+
 ## Texts for a voice
 
 `src/notes.js` keeps 53 texts about places along the lines. Nothing shows them at the moment. Each has `at` (metres along the line, counted from Genève or Toulouse), `side`, `title` and `text`. `L.notes` in `src/lines.js` gives them for the direction the train runs, in order; compare `at` with `ride.s` to know when to speak.

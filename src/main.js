@@ -95,7 +95,7 @@ const open = () => { document.body.classList.remove("loading"); board.disabled =
 // A drawing surface that was taken away (a phone does that to a page in the background) comes back empty: start afresh.
 canvas.addEventListener("webglcontextlost", (e) => e.preventDefault()); canvas.addEventListener("webglcontextrestored", () => location.reload());
 async function load() {
-  clearInterval(boot); const t0 = performance.now(), late = (s) => performance.now() - t0 > s * 1000;
+  clearInterval(boot); const heard = sound.load(), t0 = performance.now(), late = (s) => performance.now() - t0 > s * 1000;
   // The country, as far as one sees. On a very slow line what is near will do; the rest comes during the ride.
   for (;;) {
     step(0.001); way.build(ride.s, 30); const eye = cam.position, a = world.ready(eye, world.reach), b = world.strip.ready(), c = way.ready(ride.s), all = 0.7 * a + 0.15 * b + 0.15 * c; progress(0.25 + 0.5 * all, all < 0.35 ? "Raising the Alps" : all < 0.7 ? "Building the villages" : "Planting the trees");
@@ -104,7 +104,7 @@ async function load() {
   // Pictures to the graphics card, sheet music and instruments: a little at a time.
   const list = world.pictures(), jobs = [...list.map((t) => () => t.onUpdate && r.initTexture(t)), ...TAPES.map((id) => () => kit.early(id))]; let end = performance.now() + 30;
   for (let i = 0; i < jobs.length; i++) { jobs[i](); if (performance.now() > end) { progress(0.75 + 0.12 * i / jobs.length, i < list.length ? "Painting the fields" : "Tuning the band"); await nap(); end = performance.now() + 30; } }
-  progress(0.87, "Waking the elves"); await nap(); await Promise.race([Promise.all([r.compileAsync(outside, cam), r.compileAsync(inside, cam)]), nap(15000)]);
+  progress(0.87); await Promise.race([heard, nap(20000)]); progress(0.87, "Waking the elves"); await nap(); await Promise.race([Promise.all([r.compileAsync(outside, cam), r.compileAsync(inside, cam)]), nap(15000)]);
   // Each kind of picture is drawn once, unseen, so that nothing halts at the first cut.
   const was = [view, title], tour = [["film", "santa"], ["film", "diner"], ["film", "folk"], ["seat"], ["cab"], ["chase"], ["film", "leaving"], ["film", "high"], ["film", "platform"]]; title = false;
   for (const [i, [v, shot]] of tour.entries()) { view = v; cut = 1; if (shot) film.hold(shot, ride.s); step(0.001); draw(); progress(0.89 + 0.11 * (i + 1) / tour.length, "Waking the elves"); await nap(); }
