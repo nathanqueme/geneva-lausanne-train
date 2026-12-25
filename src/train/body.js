@@ -101,25 +101,25 @@ function nosePaint(what, front = true) {
   }), { colour: what !== "rough" });
 }
 
-// The sides seen through the glass: rows of seats and people, painted once for both decks.
+// The sides seen through the glass: rows of seats with elves and reindeer in them, painted once for both decks.
 function crowd() {
   const W = 2048, H = 512, k = W / 15.6;
   return picture(canvas(W, H, (g) => {
     g.clearRect(0, 0, W, H);
     for (let deck = 0; deck < 2; deck++) for (let i = 0; i < 16; i++) {
       const base = (deck + 1) * 256, x = (Math.floor(i / 2) * 1.95 + (i % 2 ? 1.5 : .45)) * k, d = i % 2 ? -1 : 1, Y = (h) => base - h * k, R = (n) => rnd(i + deck * 40, n);
-      g.fillStyle = "#28435a"; g.beginPath(); g.moveTo(x - d * .1 * k, Y(.4)); g.lineTo(x - d * .30 * k, Y(1.2)); g.lineTo(x - d * .20 * k, Y(1.24)); g.lineTo(x + d * .06 * k, Y(.5)); g.lineTo(x + d * .4 * k, Y(.5)); g.lineTo(x + d * .4 * k, Y(.3)); g.closePath(); g.fill();
-      g.fillStyle = "#9aa3a8"; g.beginPath(); g.roundRect(Math.min(x - d * .33 * k, x - d * .2 * k), Y(1.24), .13 * k, .2 * k, 6); g.fill();
-      if (R(1) > .62) continue;
-      const shirt = ["#8a3b35", "#d9d4c8", "#2f4a3e", "#39415a", "#c79a4b", "#6f7f8c", "#1f2329", "#a86f63"][Math.floor(R(2) * 8)], hair = ["#1a1411", "#4a2e1c", "#8a6136", "#b9b4ad", "#2b1d15"][Math.floor(R(3) * 5)], face = ["#e2b697", "#c98f6b", "#8a5a3e", "#efc9ad"][Math.floor(R(4) * 4)];
-      g.fillStyle = shirt; g.beginPath(); g.moveTo(x - d * .16 * k, Y(.45)); g.bezierCurveTo(x - d * .3 * k, Y(.9), x - d * .24 * k, Y(1.08), x - d * .1 * k, Y(1.08)); g.bezierCurveTo(x + d * .04 * k, Y(1.04), x + d * .06 * k, Y(.8), x + d * .1 * k, Y(.5)); g.closePath(); g.fill();
-      g.strokeStyle = shirt; g.lineCap = "round"; g.lineWidth = .09 * k; g.beginPath(); g.moveTo(x - d * .08 * k, Y(.95)); g.lineTo(x + d * .02 * k, Y(.74)); g.lineTo(x + d * .28 * k, Y(.8)); g.stroke();
-      g.fillStyle = face; g.beginPath(); g.ellipse(x - d * .06 * k, Y(1.21), .085 * k, .11 * k, d * .15, 0, 7); g.fill(); g.fillRect(x - d * .1 * k - .03 * k, Y(1.14), .07 * k, .08 * k);
-      g.fillStyle = hair; g.beginPath(); g.ellipse(x - d * .095 * k, Y(1.24), .085 * k, .105 * k, d * .3, 0, 7); g.fill(); if (R(5) > .55) { g.beginPath(); g.ellipse(x - d * .14 * k, Y(1.11), .05 * k, .14 * k, 0, 0, 7); g.fill(); }
-      if (R(6) > .5) { g.fillStyle = "#cfe4ff"; g.fillRect(x + d * .3 * k, Y(.88), .02 * k, .13 * k); }
+      g.fillStyle = "#2e6b3c"; g.beginPath(); g.moveTo(x - d * .1 * k, Y(.4)); g.lineTo(x - d * .30 * k, Y(1.2)); g.lineTo(x - d * .20 * k, Y(1.24)); g.lineTo(x + d * .06 * k, Y(.5)); g.lineTo(x + d * .4 * k, Y(.5)); g.lineTo(x + d * .4 * k, Y(.3)); g.closePath(); g.fill();
+      g.fillStyle = "#f1e7cf"; g.beginPath(); g.roundRect(Math.min(x - d * .33 * k, x - d * .2 * k), Y(1.24), .13 * k, .2 * k, 6); g.fill();
+      if (R(1) > .7) continue;
+      // Elves with their pointed hats, and here and there a reindeer.
+      const coat = ["#c62822", "#2f8f4a", "#2f6fc4", "#e2a52c", "#8a3aa8", "#26a093"][Math.floor(R(2) * 6)], hat = ["#2f8f4a", "#c62822", "#e2a52c", "#2f6fc4"][Math.floor(R(3) * 4)], deer = R(4) > .72, ball = (X, y, r, q = r) => { g.beginPath(); g.ellipse(x + d * X * k, Y(y), r * k, q * k, 0, 0, 7); g.fill(); };
+      g.fillStyle = deer ? "#9a6236" : coat; ball(-.05, .74, .19, .27); g.strokeStyle = g.fillStyle; g.lineCap = "round"; g.lineWidth = .1 * k; g.beginPath(); g.moveTo(x, Y(.86)); g.lineTo(x + d * .24 * k, Y(R(5) > .5 ? 1.02 : .72)); g.stroke();
+      if (deer) { ball(-.02, 1.14, .13, .14); ball(.12, 1.10, .11, .08); g.fillStyle = "#c62822"; ball(-.03, .97, .13, .04); ball(.22, 1.12, .035); g.strokeStyle = "#d3a672"; g.lineWidth = .03 * k; for (const e of [0, .07]) { g.beginPath(); g.moveTo(x + d * (e - .08) * k, Y(1.25)); g.lineTo(x + d * (e - .14) * k, Y(1.50)); g.moveTo(x + d * (e - .11) * k, Y(1.38)); g.lineTo(x + d * (e - .01) * k, Y(1.47)); g.stroke(); } }
+      else { g.fillStyle = "#f0c3a0"; ball(-.02, 1.12, .14, .135); g.fillStyle = "#e88a78"; ball(.12, 1.11, .035); g.fillStyle = hat; g.beginPath(); g.moveTo(x - d * .17 * k, Y(1.2)); g.lineTo(x + d * .13 * k, Y(1.2)); g.lineTo(x - d * .08 * k, Y(1.62)); g.fill(); g.fillStyle = "#f4f1ea"; g.beginPath(); g.roundRect(x - .16 * k - d * .02 * k, Y(1.24), .32 * k, .07 * k, 6); g.fill(); }
+      g.fillStyle = "#1d1512"; ball(deer ? .04 : .06, 1.16, .018);
     }
     // light from above
-    g.globalCompositeOperation = "source-atop"; for (let deck = 0; deck < 2; deck++) { const b = g.createLinearGradient(0, deck * 256, 0, deck * 256 + 256); b.addColorStop(.25, "rgba(20,14,10,0)"); b.addColorStop(.55, "rgba(20,14,10,.35)"); b.addColorStop(1, "rgba(12,10,10,.85)"); g.fillStyle = b; g.fillRect(0, deck * 256, W, 256); }
+    g.globalCompositeOperation = "source-atop"; for (let deck = 0; deck < 2; deck++) { const b = g.createLinearGradient(0, deck * 256, 0, deck * 256 + 256); b.addColorStop(.25, "rgba(20,14,10,0)"); b.addColorStop(.55, "rgba(20,14,10,.12)"); b.addColorStop(1, "rgba(20,12,8,.6)"); g.fillStyle = b; g.fillRect(0, deck * 256, W, 256); }
   }));
 }
 // Dark glass with rooms behind it: a ray is followed to the seats, the far wall, the ceiling or the floor.

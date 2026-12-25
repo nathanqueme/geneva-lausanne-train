@@ -153,11 +153,6 @@ float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
   diffuseColor.rgb = c;`, { map: grit }), "tar");
   const paint = std({ vertexColors: true }, (s) => finish(s), "paint");
   const sleeper = std({ vertexColors: true }, (s) => finish(s), "paint");
-  // Standing people: they shift their weight a little.
-  const folk = std({ vertexColors: true }, (s) => {
-    finish(s); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 way;\nuniform float uTime;").replace("#include <begin_vertex>", `#include <begin_vertex>
-  float hh = way.y * way.y; transformed.xz += (vec2(sin(uTime * 0.7 + way.x), sin(uTime * 0.53 + way.x * 1.7)) * 0.012 + vec2(sin(uTime * 0.19 + way.x * 3.1)) * 0.012) * hh; transformed.y += sin(uTime * 1.5 + way.x) * 0.0025 * hh;`);
-  }, "folk");
   const glass = std({ color: "#b9d3d6", roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }, null, "glass");
   // Wires never thinner than a pixel: they fade instead.
   const uHigh = { value: 540 };
@@ -188,5 +183,5 @@ float slab(vec2 p, vec2 a, vec2 b, float f) { vec2 q = abs(p - a) - b; return cl
   // The glow around lamps at night.
   const dot = picture(canvas(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, "rgba(255,255,255,1)"); q.addColorStop(0.12, "rgba(255,255,255,.55)"); q.addColorStop(0.4, "rgba(255,255,255,.12)"); q.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }));
   const halo = outdoors(new THREE.PointsMaterial({ map: dot, size: 2.6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }), (s) => { s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "diffuseColor.a *= uNight * 0.8; outgoingLight *= diffuseColor.a; diffuseColor.a = 1.0;\n#include <opaque_fragment>").replace("throughAir(gl_FragColor.rgb, vWay)", "gl_FragColor.rgb"); }, "halo");
-  return { bed, tar, paint, sleeper, folk, glass, wire, clock, board, halo, uHigh, uClock };
+  return { bed, tar, paint, sleeper, glass, wire, clock, board, halo, uHigh, uClock };
 }

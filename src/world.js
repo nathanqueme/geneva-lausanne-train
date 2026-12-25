@@ -95,7 +95,7 @@ void main(){ vec3 way = vP - cameraPosition; float d = length(way); vec3 v = way
           #ifdef CLEAN
           float fp = sqrt(length(dFdx(vP.xz)) * length(dFdy(vP.xz))), far = smoothstep(${this.low ? "0.8, 1.7" : "0.35, 0.85"}, fp); if (far < 1.0) { float pc; vec3 cc = cleanGround(vW.xz, texture2D(tHue, vMapUv).rgb, (texture2D(tE, vMapUv).r - 0.5) * 16.0, 0.0, pc); gc = mix(cc, gc, far); pv = mix(pc, pv, far); }
           #endif
-          if (vW.y < ${BED}.0 + 0.5) gc = mix(vec3(0.16, 0.15, 0.12) * (0.5 + texture2D(tD, vP.xz * 0.31).g), gc, smoothstep(${BED}.15, ${BED}.5, vW.y)); diffuseColor.rgb = gc; lamps = lampLight(vW, pv);`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamps * (diffuseColor.rgb + 0.02);");
+          if (vW.y < ${BED}.0 + 0.5) gc = mix(vec3(0.16, 0.15, 0.12) * (0.5 + texture2D(tD, vP.xz * 0.31).g), gc, smoothstep(${BED}.15, ${BED}.5, vW.y)); diffuseColor.rgb = vW.y < ${BED}.5 ? gc : snowed(gc, vW.xz, pv); lamps = lampLight(vW, pv);`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamps * (diffuseColor.rgb + 0.02);");
       }, hue ? "ground" : "plain"); return { make }; })();
   }
   async open(q) {
@@ -170,6 +170,7 @@ float box(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 l = smoothstep(a - w, a + w, p)
     if (up < 0.985) { float sl = sqrt(1.0 - up * up); vec2 h = n.xz / sl; vec2 q = vec2(dot(vP.xz, vec2(-h.y, h.x)) / 0.30, vP.y / sl / 0.36), w = fwidth(q); float row = fract(q.y), col = fract(q.x + 0.5 * mod(floor(q.y), 2.0)); float k = smoothstep(0.55, 0.18, max(w.x, w.y));
       float t = (0.80 + 0.30 * row) * (1.0 - 0.45 * smoothstep(0.14 + w.y, 0.0, row)) * (1.0 - 0.22 * smoothstep(0.10 + w.x, 0.0, min(col, 1.0 - col))) * (0.90 + 0.2 * hh(floor(vec2(q.x + 0.5 * mod(floor(q.y), 2.0), q.y)))); c *= mix(0.93, t, k); }
     else { vec2 q = vP.xz / 1.2, w = fwidth(q), f = abs(fract(q) - 0.5); float k = smoothstep(0.5, 0.15, max(w.x, w.y)); c *= mix(1.0, (0.93 + 0.12 * hh(floor(q))) * (1.0 - 0.18 * smoothstep(0.48 - w.x, 0.5, max(f.x, f.y))), k); }
+    c = mix(c, vec3(0.80, 0.83, 0.90), smoothstep(0.30, 0.62, up) * smoothstep(0.16, 0.42, hh(floor(vP.xz * 0.9)) * 0.10 + 0.30 + 0.25 * sin(vP.x * 0.21 + vHash * 40.0) * sin(vP.z * 0.17)) * 0.93);
   }
   else {
     float h1 = vHash, h2 = fract(vHash * 37.7), h3 = fract(vHash * 91.3), h4 = fract(vHash * 13.9);
@@ -205,4 +206,4 @@ function vineBox() { // two leafy sides, a top; x: along, y: up, z: across
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(T, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); return g; }
 function vines(map) { return outdoors(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, alphaTest: 0.4, alphaToCoverage: true }), (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aA, aB; varying float vUp;").replace("#include <beginnormal_vertex>", "vec3 vd = aB - aA; float vl = length(vd.xz); vec3 vx = vec3(vd.x, 0.0, vd.z) / vl, vz = vec3(-vx.z, 0.0, vx.x); vec3 objectNormal = vz * normal.z + vec3(0.0, normal.y, 0.0);")
   .replace("#include <begin_vertex>", "vUp = position.y; vec3 transformed = mix(aA, aB, position.x) + vec3(0.0, position.y * 1.45, 0.0) + vz * position.z;").replace("#include <uv_vertex>", "vMapUv = vec2(uv.x * length((aB - aA).xz) / 5.6 + aA.x, uv.y);");
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <map_fragment>", "vec4 vt = texture2D(map, vMapUv); vt.a *= 1.0 + length(vWay) * 0.012; diffuseColor = vec4(vt.rgb * mix(0.45, 1.15, vUp), vt.a);").replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); }, "vine"); }
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <map_fragment>", "vec4 vt = texture2D(map, vMapUv); vt.a *= 1.0 + length(vWay) * 0.012; diffuseColor = vec4(mix(vec3(0.34, 0.23, 0.15) * (0.35 + 1.3 * vt.g) * mix(0.45, 1.0, vUp), vec3(0.80, 0.83, 0.90), smoothstep(0.72, 0.95, vUp) * 0.8), vt.a);").replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); }, "vine"); }

@@ -4,6 +4,11 @@ export const GROUND = /* glsl */`
 uniform sampler2D tD; vec3 lamps = vec3(0.0);
 vec3 groundHue(vec3 c) {${L.rivers ? " float gn = step(c.r, c.g); c.r = mix(c.r, max(c.r, c.g * 0.84), gn); c.b = mix(c.b, min(c.b, c.g * 0.62), gn);" : ""} float l = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(vec3(l), c, 1.12) * vec3(1.02, 1.0, 0.90); return c / (1.0 + l * 0.75); }
 float grassy(vec3 c) { return smoothstep(0.0, 0.10, (c.g - max(c.r, c.b * 1.15)) / (c.g + 0.02) + 0.02); }
+// Snow lies on all that is not driven over or walked on; the fields' own pattern still shows through it a little.
+vec3 snowed(vec3 c, vec2 p, float bare) {
+  float l = dot(c, vec3(0.3, 0.6, 0.1)); vec4 b = texture2D(tD, p * 0.043 + 0.2), e = texture2D(tD, p * 0.0067), f = texture2D(tD, p * 0.27);
+  float k = mix(0.95, 0.52, bare) * mix(0.72, 1.0, smoothstep(0.30, 0.52, e.b * 0.6 + b.b * 0.4)); k *= mix(1.0, 0.86 + 0.2 * f.g, 0.7);
+  return mix(c, vec3(0.80, 0.83, 0.90) * (0.84 + 0.6 * min(l, 0.34)) * (0.92 + 0.14 * b.b), clamp(k, 0.0, 1.0)); }
 #ifdef LAMPS
 vec3 lampLight(vec3 p, float paved) { // pools of light under street lamps
   if (uNight < 0.05 || p.y < ${(L.rivers ? 0 : L.lake + 0.2).toFixed(1)}) return vec3(0.0); vec2 g = p.xz / 34.0, i = floor(g); float s = 0.0;

@@ -8,7 +8,7 @@
 import { L as WHERE } from "./lines.js";
 const STOPS = WHERE.stops;
 const KMH = 1 / 3.6, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const PULL = 0.9, BRAKE = 0.75, SLOW = 0.55, JERK = 0.6, DWELL = 35, FIRST = 40, STEP = 1 / 50, GRID = 5;
+const PULL = 0.9, BRAKE = 0.75, SLOW = 0.55, JERK = 0.6, DWELL = 14, FIRST = 3.2, STEP = 1 / 50, GRID = 5;
 // The end of a stop is soft: the brake eases off at a constant jerk.
 const V1 = 0.5 * BRAKE * BRAKE / JERK, D1 = BRAKE ** 3 / JERK ** 2 / 6;
 const vStop = (d) => d <= 0 ? 0 : d < D1 ? 0.5 * JERK * Math.cbrt(6 * d / JERK) ** 2 : Math.sqrt(V1 * V1 + 2 * BRAKE * (d - D1));
@@ -53,8 +53,8 @@ export class Ride {
     this.wait = Infinity; this.time = 0; this.clock = this.start; this.eventId ??= 0; this.events = ""; this.told = false;
   }
   tell(what) { this.events = what; this.eventId++; }
-  // Someone got on: the first departure is 40 s away.
-  board() { if (this.wait === Infinity) this.wait = FIRST; }
+  // Someone got on: we leave at once.
+  board() { if (this.wait === Infinity) { this.wait = FIRST; this.tell("chime"); } }
   leave() { if (this.stopped && !this.done) { this.wait = Math.min(this.wait, 2.2); if (this.wait > 2) this.tell("chime"); } }
   jump(i) {
     if (i <= 0) { const c = this.clock; this.restart(); this.clock = c; this.board(); return; }
@@ -77,7 +77,7 @@ export class Ride {
       if (w > 4.5 && this.wait <= 4.5) this.tell("chime");
       if (w > 2 && this.wait <= 2) this.tell("close");
       this.doors = clamp(this.doors + (this.wait > 2 ? h : -h) / 2.4, 0, 1);
-      if (this.wait < -1.5 && this.doors === 0) { this.stopped = false; this.told = false; this.next++; this.tell("leave"); }
+      if (this.wait < -0.45 && this.doors === 0) { this.stopped = false; this.told = false; this.next++; this.tell("leave"); }
       return;
     }
     const goal = this.halt(this.next), d = goal - this.s, v = this.v;

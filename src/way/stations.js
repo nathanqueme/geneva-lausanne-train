@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import { clamp, mix, rnd } from "../core.js";
 import { Build, canvas, hue, picture } from "./geo.js";
-import { person } from "./people.js";
 import { L as WHERE } from "../lines.js";
 
 const STEP = 5, EDGE = 1.62, TOP = 0.55, BLUE = "#0b2f86", GREAT = Object.fromEntries(WHERE.great.map((n) => [n, 1]));
@@ -75,14 +74,6 @@ function furnish(st) {
     }
     add("tickets", Math.round(mid / 10) * 10 + 7.6, at(mid, back), { turn: back > 0.5 ? -1 : 1 });
     if (st.great && r.wide > 4) add("screen", Math.round(mid / 10) * 10 + 2, at(mid), {});
-    // People: more in the middle, near the track, some in pairs.
-    const num = Math.round(len * (st.great ? 0.16 : 0.05) * (Math.abs(r.x) < 16 ? 1 : 0.45));
-    for (let k = 0; k < num; k++) {
-      const q = (j) => rnd(k * 17 + j, st.id * 31 + r.id), s = mid + (q(1) + q(2) - 1) * len * 0.44, e = section(r, s); if (!e) continue;
-      const left = e.tb && (!e.ta || q(3) < 0.5), x = left ? e.b - 1.75 - q(4) * Math.max(0, (e.b - e.a) * 0.32 - 0.9) : e.ta ? e.a + 1.75 + q(4) * Math.max(0, (e.b - e.a) * 0.32 - 0.9) : mix(e.a, e.b, 0.3 + 0.4 * q(4));
-      if (x < e.a + 0.5 || x > e.b - 0.5) continue; const face = (left ? 1 : -1) * 1.5708 + (q(5) - 0.5) * 2.2; add("person", s, x, { face, id: k * 131 + st.id * 977 + r.id * 13 });
-      if (q(6) < 0.22) { add("person", s + 0.75, x + (q(8) - 0.5) * 0.3, { face: 3.1416 + (q(7) - 0.5) * 0.8, id: k * 131 + 7919 + st.id }); I.at(-2).face = (q(7) - 0.5) * 0.8; }
-    }
   }
   // A great hall over the middle tracks of the two end stations.
   if (WHERE.halls.includes(st.name)) {
@@ -163,7 +154,7 @@ export function buildRoofs(st, a, b, { solid, glass, halo }, line, O) {
 export function buildPosts(st, a, b, { solid, glass, halo, plates, clocks }, line, O) {
   solid.lit = 0.6;
   for (const it of st.items) {
-    if (it.s < a || it.s >= b) continue; const { k, s, x } = it, M = k === "person" ? null : frameAt(line, s, x, O); if (!M) continue; solid.at(M);
+    if (it.s < a || it.s >= b) continue; const { k, s, x } = it, M = frameAt(line, s, x, O); solid.at(M);
     if (k === "lamp") {
       solid.paint(GREY, 0.45, 0.5); solid.tube([0, 0, 0], [0, 5, 0], 0.07, 8, 0.045); solid.tube([0, 0, 0], [0, 0.5, 0], 0.1, 8, 0.1, true);
       for (const d of it.one ? [it.turn] : [-1, 1]) { solid.paint(GREY, 0.45, 0.5); solid.bar([0, 4.95, 0], [d * 1.05, 5.08, 0], 0.05); solid.box(d * 0.95, 5.1, 0, 0.75, 0.07, 0.22, false); solid.paint("#fff0d2", 0.4, 0, 0.9); solid.box(d * 0.95, 5.055, 0, 0.62, 0.03, 0.16); const e = M.elements; halo.push([e[0] * d + e[12], e[13] + 5, e[2] * d + e[14], 1, 0.84, 0.58]); }
@@ -186,16 +177,14 @@ export function buildPosts(st, a, b, { solid, glass, halo, plates, clocks }, lin
   solid.lit = 0; solid.at();
 }
 // Things to be seen from close by only.
-export function* buildSmall(st, a, b, { solid, folk, plates }, line, O) {
-  solid.lit = 0.55; folk.lit = 0.55; let n = 0;
+export function* buildSmall(st, a, b, { solid, plates }, line, O) {
+  solid.lit = 0.55; let n = 0;
   for (const it of st.items) {
     if (it.s < a || it.s >= b) continue; const { k, s, x, turn = 1 } = it;
-    if (k === "person") { folk.at(frameAt(line, s, x, O, TOP, it.face)); person(folk, it.id); if (++n % 4 === 0) yield; continue; }
     const M = frameAt(line, s, x, O, TOP, turn * Math.PI / 2); solid.at(M);
     if (k === "bench") {
       for (const d of it.one ? [1] : [1, -1]) { solid.paint("#a1764c", 0.7); for (let i = 0; i < 4; i++) solid.box(0, 0.45, d * (0.12 + i * 0.11), 1.9, 0.035, 0.09); for (let i = 0; i < 3; i++) solid.box(0, 0.6 + i * 0.12, d * (0.07 - i * 0.025), 1.9, 0.09, 0.03); }
       solid.paint(GREY, 0.45, 0.5); for (const u of [-0.7, 0.7]) { solid.bar([u, 0, 0.1], [u, 0.43, 0.1], 0.05); solid.bar([u, 0, it.one ? 0.42 : -0.1], [u, 0.43, it.one ? 0.42 : -0.1], 0.05); solid.bar([u, 0.4, it.one ? 0 : -0.45], [u, 0.4, 0.48], 0.05, 0.05, true); solid.bar([u, 0.4, 0.05], [u, 0.92, 0], 0.04, 0.04, true); }
-      if (rnd(it.s | 0, 5) < 0.5) { folk.at(frameAt(line, s, x, O, TOP, turn * Math.PI / 2)); const e = folk.e = folk.e.slice(), q = rnd(it.s | 0, 6) - 0.5; for (const i of [0, 2]) e[12 + i] += e[i] * q + e[8 + i] * 0.2; person(folk, (it.s | 0) * 3 + st.id, true); yield; }
     } else if (k === "bins") { ["#2f6fae", "#c6a12c", "#5f6a70"].forEach((c, i) => { solid.paint("#c4c8c6", 0.4, 0.6); solid.box((i - 1) * 0.42, 0.5, 0, 0.38, 0.95, 0.4); solid.paint(c, 0.5); solid.box((i - 1) * 0.42, 1.03, 0, 0.38, 0.12, 0.4); solid.paint("#1b1d1f", 0.6); solid.box((i - 1) * 0.42, 0.86, 0, 0.24, 0.1, 0.41); }); }
     else if (k === "planter") {
       solid.paint("#8d8a83", 0.95); solid.box(0, 0.26, 0, 1.5, 0.52, 0.55); solid.paint("#3a2f25", 1); solid.box(0, 0.53, 0, 1.38, 0.02, 0.43);
@@ -204,5 +193,5 @@ export function* buildSmall(st, a, b, { solid, folk, plates }, line, O) {
     else if (k === "snacks") { solid.paint("#2d3237", 0.45); solid.box(0, 0.95, 0, 0.95, 1.9, 0.75); solid.paint("#cfe6ef", 0.15, 0, 0.7); solid.box(-0.1, 1.12, 0.36, 0.62, 1.3, 0.04); for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { solid.paint(["#d8402f", "#f0b429", "#2f7fc1", "#55a04a", "#e8e4da", "#8c4a9a"][(i * 3 + j * 5) % 6], 0.5, 0, 0.35); solid.box(-0.34 + i * 0.12, 0.62 + j * 0.25, 0.385, 0.08, 0.16, 0.02); } }
     else if (k === "screen") { solid.at(frameAt(line, s, x, O)); solid.paint(GREY, 0.45, 0.5); for (const u of [-0.8, 0.8]) solid.bar([u, 2.9, 0], [u, 3.5, 0], 0.04); solid.paint("#20252a", 0.4); solid.box(0, 2.62, 0, 1.9, 0.74, 0.12); const m = frameAt(line, s, x, O); plates.add(m, 0, 2.62, 0.066, 0.92, 0.345, [0, 0.625, 0.5, 1]); plates.add(m, 0, 2.62, -0.066, 0.92, 0.345, [0, 0.625, 0.5, 1], true); }
   }
-  solid.lit = folk.lit = 0; solid.at(); folk.at();
+  solid.lit = 0; solid.at();
 }

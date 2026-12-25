@@ -8,7 +8,7 @@ export const LINES = {
     // Kilometres of the map's origin, and of the far country's north-west corner.
     e0: 2516, n0: 1146, farE: 2468, farN: 1186,
     // Water: one lake at one height. `sea`: nothing far away is drawn below it. `mid`: a height for where nothing is known yet.
-    lake: 372, sea: 371, mid: 372, mirror: () => true, intro: [43900, 47000], snow: [2350, 3000],
+    lake: 372, sea: 371, mid: 372, mirror: () => true, snow: [350, 1150],
     stops: { "Genève": "right", Coppet: "right", Nyon: "right", Gland: "right", Rolle: "right", Allaman: "right", Morges: "right", Renens: "right", Lausanne: "left" },
     start: 8 * 3600 + 12 * 60, speed: (s, at, end) => s < 700 ? 60 : s < 1500 ? 95 : s > end - 900 ? 60 : s > end - 2200 ? 95 : s > at("Coppet") && s < at("Morges") ? 160 : 140,
     change: { Coppet: "Correspondance pour le Léman Express.", Nyon: "Correspondance pour Saint-Cergue et La Cure.", Morges: "Correspondance pour Apples et Bière.", Renens: "Correspondance pour le métro.", Lausanne: "Merci d'avoir voyagé avec nous, et bonne journée." },
@@ -28,7 +28,7 @@ export const LINES = {
     credits: "© IGN (LiDAR HD, BD ORTHO, BD TOPO) · © OpenStreetMap contributors, Overture Maps Foundation · Contains modified Copernicus Sentinel data 2024–2026 · Terrain: Mapzen/AWS terrain tiles",
     e0: 568, n0: 6279, farE: 500, farN: 6292,
     // The Garonne and the canals each have their own height in lake.bin; `lake` is only where the mirror lies.
-    lake: 133, rivers: true, sea: -1e4, mid: 145, mirror: (s) => s < 9500, intro: [4600, 6500], snow: [2250, 2900],
+    lake: 133, rivers: true, sea: -1e4, mid: 145, mirror: (s) => s < 9500, snow: [500, 1300],
     stops: { "Toulouse-Matabiau": "left", "Toulouse-Saint-Agne": "right", "Galliéni-Cancéropôle": "right", "Saint-Cyprien-Arènes": "right", Colomiers: "right", "Colomiers-Lycée-International": "left", Pibrac: "left", "Brax-Léguevin": "right" },
     start: 8 * 3600 + 12 * 60, speed: (s) => s < 900 ? 60 : s < 4400 ? 90 : s < 6700 ? 80 : s < 11500 ? 100 : 120,
     change: { "Toulouse-Saint-Agne": "Correspondance pour le métro, ligne B.", "Saint-Cyprien-Arènes": "Correspondance pour le métro, ligne A, et le tramway.", "Brax-Léguevin": "Assurez-vous de n'avoir rien oublié dans le train. Merci d'avoir voyagé avec nous." },
@@ -61,7 +61,8 @@ export const L = {
   stops: BACK ? Object.fromEntries(Object.entries(base.stops).reverse().map(([n, side]) => [n, over(side)])) : base.stops,
   mirror: (s) => base.mirror(fwd(s)), wires: (s) => base.wires(fwd(s)), km: (s) => base.km(fwd(s), length),
   speed: (s, at, end) => base.speed(fwd(s), (n) => fwd(at(n)), end),
-  get intro() { return BACK ? [length - base.intro[1], length - base.intro[0]] : base.intro; }, get covers() { return turn(base.covers); },
-  // A note comes a little before the place where forward and backward see it best.
+  get covers() { return turn(base.covers); },
+  // Texts about places for a voice to read one day: nothing shows them now. `at` is where along the line each one belongs, in metres.
+  // On the way back a note comes a little before the place where forward and backward see it best.
   get notes() { return BACK ? base.notes.map((q) => ({ ...q, at: length - q.at - 150, side: over(q.side) })).sort((a, b) => a.at - b.at) : base.notes; },
 };

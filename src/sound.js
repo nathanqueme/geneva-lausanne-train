@@ -1,13 +1,14 @@
 // Everything we hear, made on the spot with WebAudio: no recordings.
-// makeSound() -> { wake() after a tap, update(ride, dt, view), gong(), mute(bool), say(text), muted, spoken (last words, for captions) }
+// makeSound(kit) -> { wake() after a tap, update(ride, dt, view, sleigh = metres to the sleigh, if it flies), gong(), mute(bool), say(text), muted, spoken (last words, for captions) }
 // It listens to `ride.events` / `ride.eventId`, so doors, chimes and announcements come by themselves.
 import { L } from "./lines.js";
+import { makeBand } from "./santa/band.js";
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const CHANGE = L.change;
 export const announcement = (name) => `Prochain arrêt : ${name}.` + (CHANGE[name] ? " " + CHANGE[name] : "");
 
-export function makeSound({ context } = {}) {
-  let quiet = 0, A = context ?? null, g = null, silent = false, seen = -1, joint = 80, murmur = 0, bird = 2, hush = 1;
+export function makeSound(kit = null, { context } = {}) {
+  let quiet = 0, A = context ?? null, g = null, silent = false, seen = -1, joint = 80, murmur = 0, bird = 2, hush = 1, music = null, bell = 0;
   const say = (text) => {
     api.spoken = text; const S = globalThis.speechSynthesis; if (!S || silent) return false;
     const all = S.getVoices(), voice = all.find((v) => L.voice.test(v.lang)) ?? all.find((v) => /^fr[-_]FR/i.test(v.lang) && v.localService) ?? all.find((v) => /^fr/i.test(v.lang));
@@ -37,6 +38,7 @@ export function makeSound({ context } = {}) {
     const hum = node("Gain", { gain: 0 }, wall), soft = node("BiquadFilter", { type: "lowpass", frequency: 1500, Q: 0.4 }, hum);
     g.hum = hum.gain; g.tones = [[1, "triangle", 0.5], [2.005, "triangle", 0.28], [3.01, "sine", 0.16], [0.25, "sine", 0.4]].map(([k, type, a]) => { const o = node("Oscillator", { type, frequency: 200 }, node("Gain", { gain: a }, soft)); o.start(); return [o.frequency, k]; });
     const squeal = node("Gain", { gain: 0 }, wall), o = node("Oscillator", { type: "sine", frequency: 1840 }, squeal), w = node("Oscillator", { frequency: 5.3 }, node("Gain", { gain: 14 }, o.frequency)); o.start(); w.start(); g.squeal = squeal.gain;
+    if (kit) music = makeBand(kit, A, node("Gain", { gain: 1 }, master));
     master.gain.setTargetAtTime(silent ? 0 : 0.8, A.currentTime, 0.4);
   }
   const to = (p, v, t = 0.12) => p.setTargetAtTime(v, A.currentTime, t);
@@ -79,7 +81,7 @@ export function makeSound({ context } = {}) {
       if (!g) build();
     },
     mute(on = !silent) { silent = api.muted = !!on; if (g) to(g.master.gain, silent ? 0 : 0.8, 0.08); if (silent) globalThis.speechSynthesis?.cancel(); },
-    update(ride, dt, view = "seat") {
+    update(ride, dt, view = "seat", sleigh = 1e9) {
       if (seen < 0) seen = ride.eventId ?? 0;
       const news = ride.eventId !== seen; seen = ride.eventId;
       if (!g || dt <= 0) return;
@@ -87,7 +89,7 @@ export function makeSound({ context } = {}) {
         if (ride.events === "soon") { gong(); const name = ride.stops[ride.next].name; api.spoken = announcement(name); if (!context) setTimeout(() => say(ride.fast > 3 ? `Prochain arrêt : ${name}.` : announcement(name)), 1900); }
         else heard[ride.events]?.();
       }
-      const v = ride.v, q = v / 44, a = ride.accel ?? 0, out = view === "chase" || view === "fly", far = view === "fly" ? 0.3 : 1, open = ride.doors, hour = ride.clock / 3600, day = step(5.5, 7, hour) * (1 - step(20, 21.5, hour));
+      const v = ride.v, q = v / 44, a = ride.accel ?? 0, out = view === "chase", far = 1, open = ride.doors, hour = ride.clock / 3600, day = step(5.5, 7, hour) * (1 - step(20, 21.5, hour));
       quiet -= dt; to(g.bus.gain, quiet > 0 ? 0.5 : hush, 0.25);
       to(g.wall, out ? 7000 : view === "cab" ? 1900 : mix(850, 3200, open));
       const loud = out ? 1 : view === "cab" ? 0.95 : 0.85;
@@ -102,8 +104,11 @@ export function makeSound({ context } = {}) {
       // People on the platform.
       const near = ride.stopped ? 1 : Math.exp(-Math.min(Math.abs(ride.toNext ?? 9e9), 9e9) / 120) * (v < 14), m = near * (out ? 0.8 : mix(0.12, 0.8, open)) * mix(0.45, 1, day);
       if ((murmur -= dt) < 0) { murmur = 0.18 + Math.random() * 0.25; g.crowd.forEach((c) => to(c.v, m * (0.05 + Math.random() * 0.13), 0.14)); }
-      to(g.air.v, out ? (view === "fly" ? 0.16 : 0.05) + 0.30 * q ** 1.4 * (view === "fly" ? 0.5 : 1) : 0.0); to(g.air.f, 350 + 500 * q);
+      to(g.air.v, out ? 0.05 + 0.30 * q ** 1.4 : 0.0); to(g.air.f, 350 + 500 * q);
       if ((bird -= dt) < 0) { bird = 0.6 + Math.random() * 3.2; const b = day * (out ? 0.022 : 0.012 * open) * (1 - 0.8 * step(8, 25, v)); if (b > 0.001) sing(A.currentTime + 0.02, b); }
+      // The band plays in Santa's carriage; outside one still hears a little of it. Bells: on the sleigh, and wherever elves wait on a platform.
+      music?.update((out ? 0.30 : view === "cab" ? 0.22 : 0.62) * (quiet > 0 ? 0.35 : hush)); const jingle = Math.max(sleigh < 140 ? 1 - sleigh / 140 : 0, near * 0.35);
+      if ((bell -= dt) < 0) { bell = 0.21; if (jingle > 0.02) for (const f of [2350, 3140, 4190]) ring(A.currentTime + 0.02 + Math.random() * 0.03, f * (0.985 + Math.random() * 0.03), 0.020 * jingle * (out ? 1 : 0.6) * (0.5 + Math.random() * 0.5), 0.035, g.bus, [[1, 1, 1], [1.34, 0.6, 0.7]]); }
       // Welds and points: both axles of a bogie, then the next bogie. Many near stations, few between them.
       if ((joint -= v * dt * Math.min(ride.fast, 2)) < 0 && v > 1) {
         const town = Math.min(...ride.stops.map((s) => Math.abs(s.at - ride.s))) < 700; joint = town ? 22 + Math.random() * 70 : 110 + Math.random() * 420;

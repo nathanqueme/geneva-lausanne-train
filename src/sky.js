@@ -7,7 +7,7 @@ const c = (r, g, b) => new THREE.Color(r, g, b);
 export const TIMES = {
   morning: { hour: 8.4, az: 98, alt: 21, sun: c(1.0, 0.83, 0.62), power: 3.5, top: c(0.07, 0.19, 0.52), low: c(0.50, 0.63, 0.80), glow: c(1.0, 0.80, 0.56), haze: 0.85, night: 0, sky: 0.85, cloud: 0.42, look: 0.88 },
   noon: { hour: 13.2, az: 196, alt: 56, sun: c(1.0, 0.95, 0.86), power: 4.2, top: c(0.045, 0.165, 0.52), low: c(0.36, 0.56, 0.84), glow: c(0.95, 0.92, 0.84), haze: 0.5, night: 0, sky: 0.95, cloud: 0.5, look: 0.82 },
-  sunset: { hour: 20.3, az: 262, alt: 7.5, sun: c(1.0, 0.60, 0.33), power: 3.6, top: c(0.040, 0.115, 0.30), low: c(0.66, 0.37, 0.22), glow: c(1.0, 0.50, 0.18), haze: 0.75, night: 0.22, sky: 0.62, cloud: 0.5, look: 1.08 },
+  sunset: { hour: 16.6, az: 232, alt: 12, sun: c(1.0, 0.60, 0.28), power: 9.5, top: c(0.040, 0.125, 0.36), low: c(0.74, 0.46, 0.31), glow: c(1.25, 0.62, 0.20), haze: 0.7, night: 0.16, sky: 0.62, cloud: 0.42, look: 0.98 },
   night: { hour: 22.6, az: 165, alt: 34, sun: c(0.50, 0.64, 1.0), power: 0.34, top: c(0.004, 0.009, 0.026), low: c(0.020, 0.032, 0.066), glow: c(0.035, 0.045, 0.08), haze: 0.9, night: 1, sky: 0.06, cloud: 0.3, look: 1.7 },
 };
 export const S = { uTop: { value: c(0, 0, 0) }, uCloud: { value: 0.5 }, uPower: { value: 3 } };
@@ -58,7 +58,7 @@ void main(){ vec3 v = normalize(vDir), k = clearSky(v); float m = max(dot(v, uSu
     this.pm = new THREE.PMREMGenerator(renderer); this.env = new THREE.Scene(); this.env.add(new THREE.Mesh(g, this.mat.clone()));
     const em = this.env.children[0].material; em.uniforms = { ...this.mat.uniforms, uBare: { value: 1 } }; em.depthTest = false;
     // Below the horizon the light that comes back is the ground's.
-    em.fragmentShader = em.fragmentShader.replace("gl_FragColor = vec4(k, 1.0);", "k = mix(k, (uAir * 0.5 + uSunHue * uPower * uSun.y * 0.18) * vec3(0.42, 0.46, 0.30), smoothstep(0.02, -0.08, v.y)); k = mix(k, vec3(dot(k, vec3(0.3, 0.6, 0.1))), 0.38); /* or every grey thing turns violet */ gl_FragColor = vec4(min(k, vec3(3.0)), 1.0);");
+    em.fragmentShader = em.fragmentShader.replace("gl_FragColor = vec4(k, 1.0);", "k = mix(k, (uAir * 0.5 + uSunHue * uPower * uSun.y * 0.18) * vec3(0.80, 0.82, 0.86), smoothstep(0.02, -0.08, v.y)); k = mix(k, vec3(dot(k, vec3(0.3, 0.6, 0.1))), 0.38); /* or every grey thing turns violet */ gl_FragColor = vec4(min(k, vec3(3.0)), 1.0);");
   }
   shadows(n) { const s = this.sun.shadow; if (s.mapSize.x <= n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null; }
   copy(t) { const o = {}; for (const k in t) o[k] = t[k].isColor ? t[k].clone() : t[k]; return o; }
@@ -69,7 +69,7 @@ void main(){ vec3 v = normalize(vDir), k = clearSky(v); float m = max(dot(v, uSu
     const a = n.az * Math.PI / 180, h = n.alt * Math.PI / 180; U.uSun.value.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
     U.uSunHue.value.copy(n.sun); U.uAir.value.copy(n.low); U.uGlow.value.copy(n.glow); U.uNight.value = n.night; U.uHaze.value = n.haze; S.uTop.value.copy(n.top); S.uCloud.value = n.cloud; S.uPower.value = n.power;
     this.r.toneMappingExposure = n.look;
-    for (const s of [this.sun, this.sun2]) { s.color.copy(n.sun); s.intensity = n.power; }
+    for (const s of [this.sun, this.sun2]) { s.color.copy(n.sun); s.intensity = n.power * (s === this.sun ? 1 : 0.5); }
     // The shadow map moves in whole texels, or edges would shimmer.
     const m = this.sun.shadow, cam = m.camera; if (cam.right !== box) { cam.left = cam.bottom = -box; cam.right = cam.top = box; cam.near = 1; cam.far = 1400; cam.updateProjectionMatrix(); }
     const s = U.uSun.value, x = _x.crossVectors(_up, s).normalize(), y = _y.crossVectors(s, x), st = 2 * box / m.mapSize.x, u = Math.round(eye.dot(x) / st) * st, v = Math.round(eye.dot(y) / st) * st, d = eye.dot(s);
@@ -77,7 +77,7 @@ void main(){ vec3 v = normalize(vDir), k = clearSky(v); float m = max(dot(v, uSu
     this.sun2.position.copy(eye).addScaledVector(s, 30); this.sun2.target.position.copy(eye);
     for (const q of [this.sun, this.sun2]) q.target.updateMatrixWorld();
     this.age += dt; if (this.age > (far > 0.03 ? 0.35 : 40)) { this.age = 0; const old = this.rt; const tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping; this.rt = this.pm.fromScene(this.env, 0, 0.1, 10); this.r.toneMapping = tm; for (const q of this.scenes) { q.environment = this.rt.texture; } old?.dispose(); }
-    for (const q of this.scenes) q.environmentIntensity = 1.0;
+    this.scenes[0].environmentIntensity = 0.82; this.scenes[1].environmentIntensity = 0.7;
   }
 }
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

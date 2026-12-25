@@ -156,6 +156,3 @@ export function indoors(mat, more, key = "") {
   return mat;
 }
 export const trim = indoors(new THREE.MeshStandardMaterial({ vertexColors: true }), (s) => dress(s, "", "1.0"), "trim");
-// The saloon gets darker towards the floor and under the seats. (The seats are measured from the floor, the rest from the rail.)
-export const saloonTrim = indoors(new THREE.MeshStandardMaterial({ vertexColors: true }), (s) => dress(s, `
-  { float h = vAt.y > 2.0 ? vAt.y - 2.5 : vAt.y; diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(-0.1, 0.95, h)); }`, "1.0"), "saloon");
