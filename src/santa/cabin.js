@@ -1,6 +1,6 @@
-// The two carriages we can sit in: Santa's own, where we have his seat by the window, and the dining car next to it.
+// The carriage we sit in: Santa's own, where we have his seat by the window.
 import * as THREE from "three";
-import { Heap, OURS, DINER } from "./kit.js";
+import { Heap, OURS } from "./kit.js";
 import { L as WHERE } from "../lines.js";
 
 const LONG = 20, PARTS = 5, FLOOR = 1.15;
@@ -23,23 +23,17 @@ class Car extends THREE.Group {
 }
 export class Cabins {
   constructor(kit, inside, low) {
-    this.kit = kit; this.cars = { [OURS]: new Car(kit, OURS, inside, low), [DINER]: new Car(kit, DINER, inside, low) }; this.back = new THREE.Matrix4(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3();
-    this.crew = new Heap(kit, { shadow: true }); inside.add(this.crew); this.crew.visible = false;
+    this.kit = kit; this.cars = { [OURS]: new Car(kit, OURS, inside, low) }; this.back = new THREE.Matrix4(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3();
     this.sky = new THREE.HemisphereLight(0xfff0dc, 0x6a5038, 1); inside.add(this.sky); this.tick = 0;
     this.lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa860, 0, 7, 1.6); inside.add(l); return l; });
   }
   // Where a point of the carriage is, given in v4's own measures: x to the lake is always negative.
   frame(at, out = new THREE.Matrix4()) { out.multiplyMatrices(at, UP); if (WHERE.side < 0) out.multiply(FLIP); return out; }
-  show(c) { for (const k in this.cars) this.cars[k].visible = +k === c; this.crew.visible = c === "crew"; this.sky.visible = c === OURS || c === DINER; }
+  show(c) { for (const k in this.cars) this.cars[k].visible = +k === c; this.sky.visible = c === OURS; }
   update(c, at, cam, own, night) {
     const car = this.cars[c]; this.frame(at, car.matrix); car.matrixWorldNeedsUpdate = true; car.updateMatrixWorld(true); this.back.copy(car.matrixWorld).invert();
     this.a.copy(cam.position).applyMatrix4(this.back); cam.getWorldDirection(this.b).add(cam.position).applyMatrix4(this.back); const half = Math.tan(cam.fov * Math.PI / 360) * Math.max(1, cam.aspect);
     car.busy.clear(); this.kit.car(c, this.a, this.b, half, c, own ? 0 : 6, (s, xs) => car.busy.put(s, xs)); car.busy.done(); this.sky.intensity = 0.3 + 0.35 * night;
     this.lamps.forEach((l, i) => { l.intensity = 0.8 + 5 * night; l.position.set(0, 3.2, (i - 1) * 5.4).applyMatrix4(car.matrixWorld); });
-  }
-  // An elf and a reindeer beside the driver.
-  updateCrew(at, cam, clock, hello) {
-    for (const l of this.lamps) l.intensity = 0; this.crew.matrix.makeTranslation(0.92, 1.72, 12.15).premultiply(at); this.crew.matrixWorldNeedsUpdate = true; this.crew.updateMatrixWorld(true); this.back.copy(this.crew.matrix).invert(); this.a.copy(cam.position).applyMatrix4(this.back); cam.getWorldDirection(this.b).add(cam.position).applyMatrix4(this.back);
-    this.crew.clear(); this.kit.scene(10, 3, clock, hello, this.a, this.b, 0.7, (s, xs) => this.crew.put(s, xs)); this.crew.done();
   }
 }

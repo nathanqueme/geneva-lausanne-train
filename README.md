@@ -7,7 +7,7 @@ Ride a train in your browser, on real track with the real stops, past real house
 
 The title screen has a button for each, and one to swap the direction (`?way=out`). What differs between them is in `src/lines.js` and `src/notes.js`.
 
-- **Views**: Santa's window seat (1, how it starts), driver's cab (2), outside (3), a film that cuts from one picture to the next (4). Drag to look around, wheel or pinch to come closer.
+- **Views**: driver's cab (1, how it starts), Santa's window seat (2), outside (3). Drag to look around, wheel or pinch to come closer.
 - **Time of day**: morning, noon, golden hour, night (T). **Speed**: ×1, ×3, ×8 (F). On a keyboard also **sound** M and **hide everything** H.
 
 The train leaves four seconds after boarding.
@@ -16,7 +16,7 @@ Before that the title shows a bar while everything round the station is fetched,
 
 ## Santa, his carriages and the scenes beside the track
 
-`src/santa/kit.wasm` holds the two carriages, everybody in them, the scenes outside and the sheet music of the band. It is written in Blood, in the folder `v4/kit` of the repository `bloody-santa`; there `blood build v4/kit --emit cdylib --target wasm32-unknown-unknown -o build/kit.wasm` makes it. `kit.js` and `skin.js` draw what it says, `cabin.js` is the inside of the train, `scenes.js` decides who stands where, `band.js` plays the music. The camera of the film is `src/film.js`.
+`src/santa/kit.wasm` holds the carriages, everybody in them, the scenes outside and the sheet music of the band. It is written in Blood, in the folder `v4/kit` of the repository `bloody-santa`; there `blood build v4/kit --emit cdylib --target wasm32-unknown-unknown -o build/kit.wasm` makes it. `kit.js` and `skin.js` draw what it says, `cabin.js` is the inside of the train, `scenes.js` decides who stands where, `band.js` plays the music. The window of the driver's cab is `src/train/cab.js`.
 
 ## Speed
 

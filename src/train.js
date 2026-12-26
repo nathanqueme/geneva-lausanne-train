@@ -5,7 +5,7 @@ import { makeBodies, PITCH, BOGIE, DOOR, DW, NOSE } from "./train/body.js";
 import { paint, ghost } from "./train/paint.js";
 import { makeCab } from "./train/cab.js";
 import { Cabins } from "./santa/cabin.js";
-import { OURS as SANTA, DINER } from "./santa/kit.js";
+import { OURS as SANTA } from "./santa/kit.js";
 import { L as WHERE } from "./lines.js";
 
 const CARS = WHERE.train.cars, OURS = WHERE.train.ours, WHEEL = 0.46;
@@ -28,14 +28,14 @@ export async function makeTrain({ line, outside, inside, kit, low }) {
   // The lamps of the front light the track at night.
   const beam = new THREE.SpotLight(0xfff1d6, 0, 260, 0.36, 1, 1.4); beam.visible = false; outside.add(beam, beam.target);
 
-  const rooms = new Cabins(kit, inside, low), cab = makeCab(inside), homes = { [SANTA]: OURS, [DINER]: Math.min(CARS - 1, OURS + 1), crew: 0 }, sit = new THREE.Vector3(), room = new THREE.Matrix4(), cabinFrame = (c) => rooms.frame(cars[homes[c]].at.matrix, room), seat = { get at() { return cabinFrame(SANTA); }, eye: new THREE.Vector3(-0.98, 2.41, -1.40), look: new THREE.Vector3(-1.98, 2.27, -0.42) }, drive = { at: cars[0].at, eye: cab.eye, look: cab.look };
+  const rooms = new Cabins(kit, inside, low), cab = makeCab(inside), homes = { [SANTA]: OURS, cab: 0 }, sit = new THREE.Vector3(), room = new THREE.Matrix4(), cabinFrame = (c) => rooms.frame(cars[homes[c]].at.matrix, room), seat = { get at() { return cabinFrame(SANTA); }, eye: new THREE.Vector3(-0.98, 2.41, -1.40), look: new THREE.Vector3(-1.98, 2.27, -0.42) }, drive = { at: cars[0].at, eye: cab.eye, look: cab.look, fov: cab.fov };
   const m = new THREE.Matrix4(), q = new THREE.Matrix4(), t = new THREE.Matrix4(), back = new THREE.Matrix4(), f = new THREE.Vector3(), r = new THREE.Vector3(), d = new THREE.Vector3(), rock = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
   // Also right for the tail behind the first metre of the line.
   const pos = (s, o) => { line.pos(s, o); if (s < 0) o.addScaledVector(line.dir(0, d), s); return o; };
   const frame = (s, o) => { pos(s + 0.5, f); pos(s - 0.5, r); d.subVectors(f, r).normalize(); return aim(f.add(r).multiplyScalar(0.5), d, o); };
   let roll = 0, last = null, hidden = false;
 
-  function update(s, v = 0, dt = 0, { doors = 0, side = "right", cabin = null, own = false, clock = 0, cam = null, night = U.uNight.value, next = "", time = "" } = {}) {
+  function update(s, v = 0, dt = 0, { doors = 0, side = "right", cabin = null, own = false, clock = 0, cam = null, night = U.uNight.value } = {}) {
     roll = (roll + (last === null ? 0 : s - last) / WHEEL) % (Math.PI * 2); last = s;
     const lively = Math.min(1, v / 30), away = cabin === null ? -1 : homes[cabin];
     frame(s - length / 2, hub.matrix); back.copy(hub.matrix).invert(); hub.matrixWorldNeedsUpdate = true;
@@ -58,14 +58,13 @@ export async function makeTrain({ line, outside, inside, kit, low }) {
     });
     for (const o of [bogies, axles, ...leaves]) o.instanceMatrix.needsUpdate = true; hub.updateMatrixWorld(true);
     beam.visible = night > 0.15 && !hidden; if (beam.visible) { beam.intensity = 250 * night; beam.position.set(0, 2.6, NOSE - 6).applyMatrix4(cars[0].at.matrix); beam.target.position.set(0, -0.3, NOSE + 36).applyMatrix4(cars[0].at.matrix); beam.target.updateMatrixWorld(); }
-    if (hidden) return; now = { cabin, own, night, next, time, v, dt, s, doors, clock, hello: ride_(v) };
+    if (hidden) return; now = { cabin, own, night };
   }
   // Once the camera is where it will be: the room round it, and who is in there.
-  let now = null; const ride_ = (v) => 1 - smooth(4, 14, v);
+  let now = null;
   function furnish(cam) {
-    const { cabin, own, night } = now, c = cabin; rooms.show(c); cab.show(c === "crew"); if (c === null) return; const at = cars[homes[c]].at.matrix;
-    if (c === "crew") { cab.update(at, now); rooms.updateCrew(at, cam, now.clock, now.hello); sit.copy(cab.eye); } else { rooms.update(c, at, cam, own, night); sit.set(0, 2.4, 0); }
-    shade(at, c);
+    const { cabin, own, night } = now, c = cabin; rooms.show(c); cab.show(c === "cab"); if (c === null) return; const at = cars[homes[c]].at.matrix;
+    if (c === "cab") return cab.update(at, night, cam.aspect); rooms.update(c, at, cam, own, night); sit.set(0, 2.4, 0); shade(at, c);
   }
   // The sun of the inner scene throws the shadows of the window frames.
   // The car around us does not change, so its shadows are drawn again only when the train has turned against the sun; else the old ones are carried along.
